@@ -2,7 +2,7 @@
 
 Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) als MP4-Datei. Läuft auf macOS oder als Docker-Container auf einem Server, der rund um die Uhr an ist.
 
-> **Status:** frühe Entwicklung. Schritt 1 (Aufnahme-Kern) ist fertig. Geplant sind EPG-gesteuerte Timer, eine Weboberfläche und die Anbindung an [MacTV](https://github.com/noestreich/mactv).
+> **Status:** frühe Entwicklung. Aufnahme, EPG, Timer und Serien-Timer funktionieren über die Kommandozeile. Geplant sind eine Weboberfläche und die Anbindung an [MacTV](https://github.com/noestreich/mactv).
 
 ## Funktionen
 
@@ -11,6 +11,10 @@ Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) a
 - Robust: reißt der Stream ab, geht die Aufnahme nach einigen Sekunden in einer neuen Teildatei weiter. Am Ende werden alle Teile zu einer Datei zusammengefügt
 - ZDF-Stream-URL wird zur Laufzeit über die ZDF-API ermittelt
 - 25 vorkonfigurierte Sender (Liste aus MacTV), eigene Sender per JSON-Datei
+- Programmdaten (EPG) für ca. 3 Tage aus einer freien XMLTV-Quelle, alle 6 Stunden aktualisiert
+- Timer aus dem EPG oder mit freier Zeit; Timer folgen verschobenen Sendezeiten
+- Serien-Timer: jede Ausstrahlung einer Sendung aufnehmen, auf Wunsch ohne Wiederholungen
+- Dienst (`tvrec daemon`), der rund um die Uhr läuft und nach einem Neustart unterbrochene Aufnahmen fortsetzt
 
 ## Voraussetzungen
 
@@ -47,6 +51,34 @@ Liegt eine Uhrzeit schon in der Vergangenheit, wird der nächste Tag genommen. `
 
 Dateinamen: `JJJJ-MM-TT HHMM Sender - Titel.mp4` im Ordner `recordings/` (oder `-o`).
 
+### Programm, Timer und Serien
+
+```bash
+tvrec epg update                     # EPG laden (macht der Dienst automatisch)
+tvrec epg show zdf --at 20:00        # ZDF ab 20 Uhr
+tvrec epg show --date 2026-12-24     # alle Sender an einem Tag
+tvrec epg show --now                 # was läuft gerade
+tvrec epg search tatort              # suchen
+
+tvrec timer add 1234                 # Sendung mit der Nummer [1234] aufnehmen
+tvrec timer add --channel arte --start 22:00 --duration 45m --title "Doku"
+tvrec timer list                     # geplante Timer; -a zeigt auch fertige
+tvrec timer rm 7                     # Timer löschen (laufende Aufnahme wird beendet)
+
+tvrec series add Tatort --channel das-erste --skip-repeats
+tvrec series add "heute journal" --contains
+tvrec series list
+tvrec series rm 2
+```
+
+Ein Serien-Timer mit genauem Titel passt auch auf Titel wie „Tatort: Stille Nacht“. Mit `--contains` reicht es, wenn der Text irgendwo im Titel steht. `--skip-repeats` nimmt eine Folge (gleicher Titel und Untertitel) nur einmal auf.
+
+Aufgenommen wird nur, solange der Dienst läuft:
+
+```bash
+tvrec daemon
+```
+
 ### Einstellungen über Umgebungsvariablen
 
 | Variable | Bedeutung | Standard |
@@ -55,32 +87,42 @@ Dateinamen: `JJJJ-MM-TT HHMM Sender - Titel.mp4` im Ordner `recordings/` (oder `
 | `TVREC_PRE` / `TVREC_POST` | Vor-/Nachlauf in Minuten | `2` / `10` |
 | `TVREC_CONTAINER` | `mp4` oder `ts` | `mp4` |
 | `TVREC_CHANNELS` | JSON-Datei mit eigenen Sendern | – |
+| `TVREC_DATA` | Ordner für die Datenbank | `~/.local/share/tv-recorder` |
+| `TVREC_EPG_URL` | XMLTV-Quelle (auch `.gz`) | epgshare01 DE1 |
+| `TVREC_EPG_REFRESH_HOURS` | EPG-Aktualisierung | `6` |
 | `TZ` | Zeitzone | `Europe/Berlin` |
 
 ### Eigene Sender
 
 ```json
 [
-  {"name": "Mein Sender", "url": "https://example.org/live/master.m3u8"}
+  {"name": "Mein Sender", "url": "https://example.org/live/master.m3u8", "epg_id": "Mein.Sender.de"}
 ]
 ```
 
-Ein Eintrag mit dem Namen eines Standardsenders ersetzt dessen URL.
+Ein Eintrag mit dem Namen eines Standardsenders ersetzt diesen. `epg_id` ist die Kanal-ID in der XMLTV-Datei.
 
 ## Docker
 
-Am einfachsten mit Docker Compose. Zielordner und Benutzer stehen in einer `.env`-Datei:
+Mit Docker Compose läuft der Dienst dauerhaft und startet nach einem Neustart des Rechners wieder. Zielordner und Benutzer stehen in einer `.env`-Datei:
 
 ```bash
 cp .env.example .env
-# .env anpassen: RECORDINGS_DIR, PUID und PGID (id -u / id -g des gewünschten Benutzers)
-docker compose build
-docker compose run --rm tvrec channels
-docker compose run --rm tvrec record arte --start 20:15 --duration 90m
+# .env anpassen: RECORDINGS_DIR, DATA_DIR, PUID und PGID (id -u / id -g des gewünschten Benutzers)
+mkdir -p data                      # vorher anlegen, sonst legt Docker ihn als root an
+docker compose up -d --build
+docker compose logs -f             # Protokoll ansehen
+```
+
+Befehle gibt man im laufenden Container ein:
+
+```bash
+docker compose exec tvrec tvrec epg search tatort
+docker compose exec tvrec tvrec timer add 1234
+docker compose exec tvrec tvrec timer list
 ```
 
 Der Container läuft mit `PUID`/`PGID`, die Aufnahmen gehören also diesem Benutzer.
-Ein dauerhaft laufender Dienst mit Weboberfläche folgt in einem späteren Schritt.
 
 ## Entwicklung
 

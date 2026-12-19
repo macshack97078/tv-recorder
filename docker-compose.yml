@@ -3,11 +3,16 @@ services:
   tvrec:
     build: .
     image: tv-recorder
+    container_name: tv-recorder
+    command: ["daemon"]
+    restart: unless-stopped
     # Als normaler Benutzer laufen, damit die Aufnahmen ihm gehören
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
       TZ: ${TZ:-Europe/Berlin}
       TVREC_PRE: ${TVREC_PRE:-2}
       TVREC_POST: ${TVREC_POST:-10}
+      TVREC_EPG_URL: ${TVREC_EPG_URL:-https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz}
     volumes:
       - ${RECORDINGS_DIR:-./recordings}:/recordings
+      - ${DATA_DIR:-./data}:/data

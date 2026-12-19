@@ -6,3 +6,4 @@ recordings/
 *.ts
 *.mp4
 .env
+data/

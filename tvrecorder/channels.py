@@ -21,6 +21,7 @@ class Channel:
     url: str
     resolver: str | None = None  # z. B. "zdf": URL wird zur Laufzeit ermittelt
     aliases: tuple[str, ...] = field(default=())
+    epg_id: str | None = None    # Kanal-ID in der XMLTV-Quelle
 
     @property
     def id(self) -> str:
@@ -35,29 +36,29 @@ def slugify(text: str) -> str:
 
 
 DEFAULT_CHANNELS: list[Channel] = [
-    Channel("Das Erste", "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8", aliases=("ard",)),
-    Channel("ZDF", "https://zdf-hls-18.akamaized.net/hls/live/2016501/de/high/master.m3u8", resolver="zdf"),
-    Channel("RBB Berlin", "https://rbb-hls-berlin.akamaized.net/hls/live/2017824/rbb_berlin/master.m3u8"),
-    Channel("Arte", "https://artesimulcast.akamaized.net/hls/live/2030993/artelive_de/index.m3u8"),
-    Channel("One", "https://mcdn-one.ard.de/ardone/hls/master.m3u8"),
-    Channel("Welt", "https://w-live2weltcms.akamaized.net/hls/live/2041019/Welt-LivePGM/index.m3u8"),
-    Channel("ZDFneo", "https://zdf-hls-16.akamaized.net/hls/live/2016499/de/veryhigh/master.m3u8"),
-    Channel("ZDFinfo", "https://zdf-hls-17.akamaized.net/hls/live/2016500/de/veryhigh/master.m3u8"),
-    Channel("WDR", "https://wdrfs247.akamaized.net/hls/live/681509/wdr_msl4_fs247/index.m3u8"),
-    Channel("Phoenix", "https://zdf-hls-19.akamaized.net/hls/live/2016502/de/veryhigh/master.m3u8"),
-    Channel("3sat", "https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/veryhigh/master.m3u8"),
-    Channel("ARD Alpha", "https://mcdn.br.de/br/fs/ard_alpha/hls/de/master.m3u8"),
-    Channel("KiKA", "https://kikageohls.akamaized.net/hls/live/2022693/livetvkika_de/master.m3u8"),
-    Channel("Tagesschau24", "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8"),
-    Channel("BR Fernsehen", "https://mcdn.br.de/br/fs/bfs_sued/hls/de/master.m3u8"),
-    Channel("HR Fernsehen", "https://hrhls.akamaized.net/hls/live/2024525/hrhls/master.m3u8"),
-    Channel("MDR Sachsen", "https://mdrtvsnhls.akamaized.net/hls/live/2016928/mdrtvsn/master.m3u8"),
-    Channel("NDR NDS", "https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_nds/master.m3u8"),
+    Channel("Das Erste", "https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8", aliases=("ard",), epg_id="Das.Erste.de"),
+    Channel("ZDF", "https://zdf-hls-18.akamaized.net/hls/live/2016501/de/high/master.m3u8", resolver="zdf", epg_id="ZDF.de"),
+    Channel("RBB Berlin", "https://rbb-hls-berlin.akamaized.net/hls/live/2017824/rbb_berlin/master.m3u8", epg_id="RBB.de"),
+    Channel("Arte", "https://artesimulcast.akamaized.net/hls/live/2030993/artelive_de/index.m3u8", epg_id="ARTE.de"),
+    Channel("One", "https://mcdn-one.ard.de/ardone/hls/master.m3u8", epg_id="ONE.de"),
+    Channel("Welt", "https://w-live2weltcms.akamaized.net/hls/live/2041019/Welt-LivePGM/index.m3u8", epg_id="WELT.de"),
+    Channel("ZDFneo", "https://zdf-hls-16.akamaized.net/hls/live/2016499/de/veryhigh/master.m3u8", epg_id="ZDFneo.de"),
+    Channel("ZDFinfo", "https://zdf-hls-17.akamaized.net/hls/live/2016500/de/veryhigh/master.m3u8", epg_id="ZDFinfo.de"),
+    Channel("WDR", "https://wdrfs247.akamaized.net/hls/live/681509/wdr_msl4_fs247/index.m3u8", epg_id="WDR.de"),
+    Channel("Phoenix", "https://zdf-hls-19.akamaized.net/hls/live/2016502/de/veryhigh/master.m3u8", epg_id="PHOENIX.de"),
+    Channel("3sat", "https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/veryhigh/master.m3u8", epg_id="3sat.de"),
+    Channel("ARD Alpha", "https://mcdn.br.de/br/fs/ard_alpha/hls/de/master.m3u8", epg_id="ARD.alpha.de"),
+    Channel("KiKA", "https://kikageohls.akamaized.net/hls/live/2022693/livetvkika_de/master.m3u8", epg_id="KIKA.de"),
+    Channel("Tagesschau24", "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8", epg_id="tagesschau24.de"),
+    Channel("BR Fernsehen", "https://mcdn.br.de/br/fs/bfs_sued/hls/de/master.m3u8", epg_id="BR.de"),
+    Channel("HR Fernsehen", "https://hrhls.akamaized.net/hls/live/2024525/hrhls/master.m3u8", epg_id="HR.de"),
+    Channel("MDR Sachsen", "https://mdrtvsnhls.akamaized.net/hls/live/2016928/mdrtvsn/master.m3u8", epg_id="MDR.de"),
+    Channel("NDR NDS", "https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_nds/master.m3u8", epg_id="NDR.de"),
     Channel("Radio Bremen TV", "https://rbhlslive.akamaized.net/hls/live/2020435/rbfs/master.m3u8"),
-    Channel("SR Fernsehen", "https://srfs.akamaized.net/hls/live/689649/srfsgeo/index.m3u8"),
-    Channel("SWR BW", "https://swrbwd-hls.akamaized.net/hls/live/2018672/swrbwd/master.m3u8"),
+    Channel("SR Fernsehen", "https://srfs.akamaized.net/hls/live/689649/srfsgeo/index.m3u8", epg_id="SWR/SR.de"),
+    Channel("SWR BW", "https://swrbwd-hls.akamaized.net/hls/live/2018672/swrbwd/master.m3u8", epg_id="SWR/SR.de"),
     Channel("NDR International", "https://ndrint.akamaized.net/hls/live/2020766/ndr_int/index.m3u8"),
-    Channel("Deluxe Music", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/13456/13456_264_live.m3u8"),
+    Channel("Deluxe Music", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/13456/13456_264_live.m3u8", epg_id="DELUXE.MUSIC.de"),
     Channel("Deluxe Dance", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/64733/64733_264_live.m3u8"),
     Channel("Deluxe Rap", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/65183/65183_264_live.m3u8"),
 ]
@@ -66,7 +67,7 @@ DEFAULT_CHANNELS: list[Channel] = [
 def load_channels(path: str | os.PathLike | None = None) -> list[Channel]:
     """Standardsender plus optionale Einträge aus einer JSON-Datei.
 
-    Format: ``[{"name": "...", "url": "...", "resolver": null}]``. Ein Eintrag
+    Format: ``[{"name": "...", "url": "...", "resolver": null, "epg_id": "..."}]``. Ein Eintrag
     mit gleichem Namen ersetzt den Standardsender.
     """
     channels = {c.id: c for c in DEFAULT_CHANNELS}
@@ -78,6 +79,7 @@ def load_channels(path: str | os.PathLike | None = None) -> list[Channel]:
                 url=entry["url"],
                 resolver=entry.get("resolver"),
                 aliases=tuple(entry.get("aliases", ())),
+                epg_id=entry.get("epg_id"),
             )
             channels[ch.id] = ch
     return list(channels.values())

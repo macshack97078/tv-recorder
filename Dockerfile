@@ -10,8 +10,10 @@ COPY tvrecorder ./tvrecorder
 RUN pip install --no-cache-dir .
 
 ENV TZ=Europe/Berlin \
-    TVREC_OUTPUT=/recordings
-VOLUME ["/recordings"]
+    TVREC_OUTPUT=/recordings \
+    TVREC_DATA=/data \
+    PYTHONUNBUFFERED=1
+VOLUME ["/recordings", "/data"]
 
 ENTRYPOINT ["tvrec"]
-CMD ["channels"]
+CMD ["daemon"]
