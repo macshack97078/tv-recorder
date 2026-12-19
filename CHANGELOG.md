@@ -1,5 +1,16 @@
 # Änderungen
 
+## v0.4.0 – Mobil und mehr Kontrast (2026-12-19)
+
+- Weboberfläche für Handys optimiert: Navigationsleiste unten, große Tippflächen, Sendungsdetails als Blatt von unten
+- Neue **Listenansicht** im Programm: „Was läuft um …“ über alle Sender oder das Tagesprogramm eines Senders; auf dem Handy Standard
+- Filter als deutliche Buttons mit sichtbarer Auswahl: **Tag**, **Uhrzeit** (Jetzt, 06, 12, 18, 20:15, 22 Uhr), **Ansicht** (Raster/Liste), **Sender**
+- Farben mit deutlich mehr Kontrast, größere Schrift, kräftigere Rahmen und Statusanzeigen
+- Gewählte Ansicht und Sender werden im Browser gemerkt
+- Eigener Timer mit freier Zeit ist jetzt einklappbar, damit die Timerliste sofort sichtbar ist
+
+**Update:** `git pull && docker compose up -d --build`
+
 ## v0.3.0 – Weboberfläche (2026-12-19)
 
 - Weboberfläche im Dienst unter `http://<rechner>:8080/`

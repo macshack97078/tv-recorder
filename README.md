@@ -14,7 +14,7 @@ Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) a
 - Programmdaten (EPG) für ca. 3 Tage aus einer freien XMLTV-Quelle, alle 6 Stunden aktualisiert
 - Timer aus dem EPG oder mit freier Zeit; Timer folgen verschobenen Sendezeiten
 - Serien-Timer: jede Ausstrahlung einer Sendung aufnehmen, auf Wunsch ohne Wiederholungen
-- Weboberfläche: Programmraster, Suche, Timer, Serien, Aufnahmen abspielen und herunterladen
+- Weboberfläche fürs Handy und den Desktop: Programmraster oder -liste, Suche, Timer, Serien, Aufnahmen abspielen und herunterladen
 - Dienst (`tvrec daemon`), der rund um die Uhr läuft und nach einem Neustart unterbrochene Aufnahmen fortsetzt
 
 ## Voraussetzungen
@@ -84,7 +84,7 @@ tvrec daemon
 
 Der Dienst bringt eine Weboberfläche mit, erreichbar unter `http://<rechner>:8080/`:
 
-- **Programm:** Raster aller Sender für die nächsten Tage. Klick auf eine Sendung zeigt die Beschreibung, dort lässt sie sich aufnehmen oder als Serie planen
+- **Programm:** Raster oder Liste aller Sender für die nächsten Tage, Filter-Buttons für Tag, Uhrzeit, Ansicht und Sender. Klick auf eine Sendung zeigt die Beschreibung, dort lässt sie sich aufnehmen oder als Serie planen
 - **Suche:** Sendungen nach Titel finden
 - **Timer:** geplante, laufende und fertige Aufnahmen; eigene Timer mit freier Zeit
 - **Serien:** Serien-Timer anlegen und löschen
