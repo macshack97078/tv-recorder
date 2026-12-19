@@ -1,5 +1,13 @@
 # Änderungen
 
+## v0.4.1 – Lizenzhinweise und Dank an MacTV (2026-12-19)
+
+- Neue Datei `THIRD_PARTY_NOTICES.md` mit dem Copyright-Vermerk und dem vollständigen MIT-Lizenztext von [MacTV](https://github.com/noestreich/mactv), wie es dessen Lizenz verlangt
+- README: neuer Abschnitt **Dank** an MacTV von Nicolas Oestreich, Lizenzabschnitt verweist auf die Drittanbieter-Hinweise
+- Screenshot der Sendungsdetails durch einen mit frei erfundenen Beispieldaten ersetzt (vorher stand dort eine echte Sendungsbeschreibung)
+
+**Update:** `git pull` (am Programm hat sich nichts geändert)
+
 ## v0.4.0 – Mobil und mehr Kontrast (2026-12-19)
 
 - Weboberfläche für Handys optimiert: Navigationsleiste unten, große Tippflächen, Sendungsdetails als Blatt von unten
