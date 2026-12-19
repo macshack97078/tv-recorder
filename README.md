@@ -126,12 +126,22 @@ Mit Docker Compose läuft der Dienst dauerhaft und startet nach einem Neustart d
 ```bash
 cp .env.example .env
 # .env anpassen: RECORDINGS_DIR, DATA_DIR, PUID und PGID (id -u / id -g des gewünschten Benutzers)
+# und WEB_PORT, falls 8080 schon belegt ist (siehe „Port prüfen“ unten)
 mkdir -p data                      # vorher anlegen, sonst legt Docker ihn als root an
 docker compose up -d --build
 docker compose logs -f             # Protokoll ansehen
 ```
 
-Danach ist die Weboberfläche unter `http://<rechner>:8080/` erreichbar (Port über `WEB_PORT` in der `.env` änderbar).
+Danach ist die Weboberfläche unter `http://<rechner>:8080/` erreichbar.
+
+> **Port prüfen:** Ist Port 8080 auf dem Rechner schon belegt (z. B. durch einen anderen Container), startet der Dienst nicht und `docker compose up` meldet `port is already allocated` oder `address already in use`. Vor dem Start prüfen:
+>
+> ```bash
+> sudo ss -ltnp | grep ':8080 '        # keine Ausgabe = Port frei
+> docker ps --format '{{.Names}}\t{{.Ports}}' | grep 8080
+> ```
+>
+> Ist er belegt, in der `.env` einen freien Port eintragen, z. B. `WEB_PORT=8095`, und `docker compose up -d` erneut ausführen. Die Oberfläche ist dann unter `http://<rechner>:8095/` erreichbar. Im Container bleibt es Port 8080, geändert wird nur der Port auf dem Rechner.
 
 Befehle gibt man im laufenden Container ein:
 
