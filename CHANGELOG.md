@@ -10,6 +10,7 @@
   - Aufnahmen im Browser abspielen, herunterladen und löschen
 - JSON-API (`/api/...`) für Programm, Suche, Timer, Serien und Aufnahmen, Grundlage für die spätere MacTV-Anbindung
 - Optionaler Passwortschutz (`TVREC_WEB_PASSWORD`), Schutz vor Cross-Site-Requests
+- GitHub-Releases werden bei jedem Versions-Tag automatisch aus diesem CHANGELOG erzeugt
 - Docker Compose veröffentlicht Port 8080 (`WEB_PORT` in der `.env`). **Vor dem Update prüfen, ob Port 8080 frei ist**, sonst in der `.env` einen anderen Port eintragen (siehe README, „Port prüfen“)
 
 **Update:** `git pull && docker compose up -d --build`

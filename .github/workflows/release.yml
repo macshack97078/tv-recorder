@@ -1,0 +1,37 @@
+# Legt für jeden Versions-Tag vX.Y.Z automatisch ein GitHub-Release an.
+# Der Text kommt aus dem passenden Abschnitt "## vX.Y.Z – Titel (Datum)" in CHANGELOG.md.
+# Ältere Tags ohne Release werden dabei nachgetragen.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Releases anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LATEST=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          for TAG in $(git tag --list 'v*' --sort=v:refname); do
+            if gh release view "$TAG" >/dev/null 2>&1; then continue; fi
+            awk -v tag="$TAG" '
+              /^## / { if (found) exit; if (index($0, "## " tag " ") == 1) { found = 1; sub(/^## /, ""); print > "title.txt"; next } }
+              found { print }
+            ' CHANGELOG.md > notes.md
+            if [ ! -s title.txt ]; then echo "Kein Abschnitt für $TAG in CHANGELOG.md"; exit 1; fi
+            TITLE=$(sed 's/ ([0-9-]*)$//' title.txt)
+            gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file notes.md \
+              --latest=$([ "$TAG" = "$LATEST" ] && echo true || echo false)
+            rm -f title.txt notes.md
+          done
