@@ -69,12 +69,18 @@ Ein Eintrag mit dem Namen eines Standardsenders ersetzt dessen URL.
 
 ## Docker
 
+Am einfachsten mit Docker Compose. Zielordner und Benutzer stehen in einer `.env`-Datei:
+
 ```bash
-docker build -t tv-recorder .
-docker run --rm -v /pfad/zu/aufnahmen:/recordings tv-recorder record arte --start 20:15 --duration 90m
+cp .env.example .env
+# .env anpassen: RECORDINGS_DIR, PUID und PGID (id -u / id -g des gewünschten Benutzers)
+docker compose build
+docker compose run --rm tvrec channels
+docker compose run --rm tvrec record arte --start 20:15 --duration 90m
 ```
 
-Docker Compose und ein dauerhaft laufender Dienst mit Weboberfläche folgen in einem späteren Schritt.
+Der Container läuft mit `PUID`/`PGID`, die Aufnahmen gehören also diesem Benutzer.
+Ein dauerhaft laufender Dienst mit Weboberfläche folgt in einem späteren Schritt.
 
 ## Entwicklung
 

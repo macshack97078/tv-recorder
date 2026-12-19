@@ -1,0 +1,13 @@
+# Einstellungen kommen aus der Datei .env (Vorlage: .env.example).
+services:
+  tvrec:
+    build: .
+    image: tv-recorder
+    # Als normaler Benutzer laufen, damit die Aufnahmen ihm gehören
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      TVREC_PRE: ${TVREC_PRE:-2}
+      TVREC_POST: ${TVREC_POST:-10}
+    volumes:
+      - ${RECORDINGS_DIR:-./recordings}:/recordings
