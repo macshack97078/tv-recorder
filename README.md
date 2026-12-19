@@ -4,6 +4,12 @@ Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) a
 
 > **Status:** frühe Entwicklung. Aufnahme, EPG, Timer, Serien-Timer und Weboberfläche funktionieren. Geplant ist die Anbindung an [MacTV](https://github.com/noestreich/mactv). Änderungen stehen im [CHANGELOG](CHANGELOG.md).
 
+## Screenshots
+
+| Handy | Desktop |
+|---|---|
+| <img src="docs/screenshots/handy-liste.png" width="280" alt="Programmliste auf dem Handy"> | <img src="docs/screenshots/desktop-raster.png" width="560" alt="Programmraster am Desktop"> |
+
 ## Funktionen
 
 - Aufnahme eines Senders für ein Zeitfenster, mit Vor- und Nachlauf (Standard 2 und 10 Minuten)

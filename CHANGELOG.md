@@ -9,6 +9,14 @@
 - Gewählte Ansicht und Sender werden im Browser gemerkt
 - Eigener Timer mit freier Zeit ist jetzt einklappbar, damit die Timerliste sofort sichtbar ist
 
+| Handy: Liste | Handy: Sendung |
+|---|---|
+| <img src="https://github.com/macshack97078/tv-recorder/raw/main/docs/screenshots/handy-liste.png" width="300" alt="Programmliste auf dem Handy"> | <img src="https://github.com/macshack97078/tv-recorder/raw/main/docs/screenshots/handy-sendung.png" width="300" alt="Sendungsdetails auf dem Handy"> |
+
+<img src="https://github.com/macshack97078/tv-recorder/raw/main/docs/screenshots/desktop-raster.png" width="800" alt="Programmraster am Desktop">
+
+<img src="https://github.com/macshack97078/tv-recorder/raw/main/docs/screenshots/desktop-liste.png" width="800" alt="Programmliste am Desktop">
+
 **Update:** `git pull && docker compose up -d --build`
 
 ## v0.3.0 – Weboberfläche (2026-12-19)
