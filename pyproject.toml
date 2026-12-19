@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tv-recorder"
+version = "0.1.0"
+description = "Deutsche TV-Livestreams zeitgesteuert nach EPG aufnehmen"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["tzdata"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+tvrec = "tvrecorder.cli:main"
+
+[tool.setuptools]
+packages = ["tvrecorder"]
