@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV-Recorder</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%23e5484d'/></svg>">
+<style>
+  :root {
+    --bg: #101216; --panel: #171a20; --panel2: #1e222a; --line: #2a2f39;
+    --text: #e8eaef; --muted: #8b93a3; --accent: #4c8dff; --rec: #e5484d; --ok: #3fb950;
+    --px: 5px; /* Pixel pro Minute im Programmraster */
+    --row: 54px; --chw: 128px;
+    color-scheme: dark;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 6px 12px; }
+  button:hover { border-color: #3d4452; }
+  a.btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 6px 12px; color: var(--text); text-decoration: none; }
+  a.btn:hover { border-color: #3d4452; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--rec); }
+  button.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
+  button.sel { background: #2b3342; border-color: var(--accent); }
+  input, select { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 20; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  header h1::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--rec); display: inline-block; }
+  nav { display: flex; gap: 4px; }
+  nav button { border: none; background: none; color: var(--muted); padding: 6px 10px; }
+  nav button.active { color: var(--text); background: var(--panel2); }
+  #status { margin-left: auto; color: var(--muted); font-size: 12px; display: flex; gap: 14px; align-items: center; }
+  #status .live { color: var(--rec); font-weight: 600; }
+
+  main { padding: 14px 16px; }
+  .view { display: none; } .view.active { display: block; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .muted { color: var(--muted); }
+
+  /* Programmraster */
+  #grid { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: auto; height: calc(100vh - 150px); background: var(--panel); }
+  #grid-inner { position: relative; }
+  .g-head { position: sticky; top: 0; z-index: 6; height: 30px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; }
+  .g-corner { position: sticky; left: 0; z-index: 7; width: var(--chw); min-width: var(--chw); background: var(--panel); border-right: 1px solid var(--line); }
+  .g-times { position: relative; flex: 1; }
+  .g-tick { position: absolute; top: 0; height: 30px; border-left: 1px solid var(--line); padding: 7px 0 0 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .g-row { display: flex; height: var(--row); border-bottom: 1px solid var(--line); }
+  .g-ch { position: sticky; left: 0; z-index: 5; width: var(--chw); min-width: var(--chw); background: var(--panel); border-right: 1px solid var(--line); padding: 0 10px; display: flex; align-items: center; font-weight: 600; font-size: 13px; }
+  .g-ch.noepg { color: var(--muted); font-weight: 400; }
+  .g-track { position: relative; flex: 1; }
+  .prog { position: absolute; top: 4px; bottom: 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; overflow: hidden; cursor: pointer; white-space: nowrap; }
+  .prog:hover { border-color: var(--accent); z-index: 2; }
+  .prog .t { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .prog .s { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .prog.past { opacity: .45; }
+  .prog.has-timer { border-color: var(--rec); background: #2a1c1f; }
+  .prog.has-timer .t::before { content: "● "; color: var(--rec); }
+  .prog.live { box-shadow: inset 3px 0 0 var(--accent); }
+  #nowline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--rec); z-index: 4; pointer-events: none; }
+
+  /* Listen */
+  .list { display: flex; flex-direction: column; gap: 8px; max-width: 980px; }
+  .item { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .item .when { width: 175px; flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .item .ch { width: 120px; flex-shrink: 0; font-weight: 600; }
+  .item .what { flex: 1; min-width: 0; }
+  .item .what div:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .what .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .acts { display: flex; gap: 6px; flex-shrink: 0; }
+  .item.click { cursor: pointer; } .item.click:hover { border-color: #3d4452; }
+  .chip { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .chip.recording { color: #fff; background: var(--rec); border-color: var(--rec); }
+  .chip.scheduled { color: var(--accent); border-color: #2c4a80; }
+  .chip.done { color: var(--ok); border-color: #22542c; }
+  .chip.failed { color: var(--rec); border-color: #6b2a2c; }
+  .empty { color: var(--muted); padding: 30px 0; }
+  form.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; max-width: 980px; }
+  form.card label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  form.card label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; padding-bottom: 7px; }
+  h2 { font-size: 15px; margin: 4px 0 12px; }
+
+  /* Detail-Dialog */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(620px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .dlg { padding: 18px 20px; }
+  .dlg h3 { margin: 0 0 4px; font-size: 18px; }
+  .dlg .meta { color: var(--muted); margin-bottom: 12px; }
+  .dlg .desc { white-space: pre-wrap; line-height: 1.45; max-height: 40vh; overflow: auto; color: #c9ced8; }
+  .dlg .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .dlg .series-opts { display: none; gap: 14px; margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; flex-wrap: wrap; align-items: center; }
+  .dlg .series-opts.show { display: flex; }
+  video { width: 100%; border-radius: 8px; background: #000; display: block; }
+
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #2b3342; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; }
+  #toast.show { opacity: 1; } #toast.err { border-color: var(--rec); }
+
+  @media (max-width: 700px) {
+    :root { --chw: 84px; --px: 4px; }
+    .item { flex-wrap: wrap; } .item .when, .item .ch { width: auto; }
+    #status { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>TV-Recorder</h1>
+  <nav id="tabs">
+    <button data-view="guide" class="active">Programm</button>
+    <button data-view="search">Suche</button>
+    <button data-view="timers">Timer</button>
+    <button data-view="series">Serien</button>
+    <button data-view="recordings">Aufnahmen</button>
+  </nav>
+  <div id="status"></div>
+</header>
+
+<main>
+  <section class="view active" id="view-guide">
+    <div class="toolbar">
+      <div id="days" class="toolbar" style="margin:0"></div>
+      <span class="sep"></span>
+      <button data-jump="now">Jetzt</button>
+      <button data-jump="06:00">06</button>
+      <button data-jump="12:00">12</button>
+      <button data-jump="18:00">18</button>
+      <button data-jump="20:15">20:15</button>
+      <button data-jump="22:00">22</button>
+    </div>
+    <div id="grid"><div id="grid-inner"></div></div>
+  </section>
+
+  <section class="view" id="view-search">
+    <div class="toolbar"><input id="q" type="search" placeholder="Sendung suchen, z. B. Tatort" style="width:min(420px,100%)" autocomplete="off"></div>
+    <div id="results" class="list"></div>
+  </section>
+
+  <section class="view" id="view-timers">
+    <form class="card" id="manual">
+      <label>Sender<select name="channel" required></select></label>
+      <label>Datum<input type="date" name="date" required></label>
+      <label>Start<input type="time" name="start" required></label>
+      <label>Ende<input type="time" name="end" required></label>
+      <label style="flex:1;min-width:160px">Titel<input name="title" placeholder="optional"></label>
+      <button class="primary">Timer anlegen</button>
+    </form>
+    <div class="toolbar"><label class="muted"><input type="checkbox" id="showall"> auch erledigte und abgebrochene anzeigen</label></div>
+    <div id="timerlist" class="list"></div>
+  </section>
+
+  <section class="view" id="view-series">
+    <form class="card" id="seriesform">
+      <label style="flex:1;min-width:200px">Titel der Sendung<input name="title" required placeholder="z. B. Tatort"></label>
+      <label>Sender<select name="channel"><option value="">alle Sender</option></select></label>
+      <label class="check"><input type="checkbox" name="contains"> Titel enthält den Text</label>
+      <label class="check"><input type="checkbox" name="skip_repeats" checked> ohne Wiederholungen</label>
+      <button class="primary">Serie anlegen</button>
+    </form>
+    <div id="serieslist" class="list"></div>
+  </section>
+
+  <section class="view" id="view-recordings">
+    <div id="reclist" class="list"></div>
+  </section>
+</main>
+
+<dialog id="dlg"><div class="dlg" id="dlg-body"></div></dialog>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hm = ts => new Date(ts * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+const dayLabel = d => `${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`;
+const when = (a, b) => `${dayLabel(new Date(a * 1000))} ${hm(a)}–${hm(b)}`;
+const nowS = () => Math.floor(Date.now() / 1000);
+const PX = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--px"));
+
+let channels = [], chName = {}, status = {}, guideDay = null, guideStart = 0;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    ...opts,
+    headers: {"Content-Type": "application/json", "X-Requested-With": "tv-recorder", ...(opts.headers || {})},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Fehler ${r.status}`);
+  return data;
+}
+
+function toast(msg, err = false) {
+  const t = $("#toast");
+  t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "", 2800);
+}
+
+/* ---------- Tabs ---------- */
+function show(view) {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + view));
+  location.hash = view;
+  ({guide: loadGuide, timers: loadTimers, series: loadSeries, recordings: loadRecordings, search: () => $("#q").focus()})[view]?.();
+}
+$("#tabs").addEventListener("click", e => e.target.dataset.view && show(e.target.dataset.view));
+
+/* ---------- Status ---------- */
+async function loadStatus() {
+  try { status = await api("/api/status"); } catch { return; }
+  const upd = status.epg_updated ? `EPG ${dayLabel(new Date(status.epg_updated * 1000))} ${hm(status.epg_updated)}` : "EPG noch nicht geladen";
+  $("#status").innerHTML =
+    (status.recording ? `<span class="live">● ${status.recording} Aufnahme${status.recording > 1 ? "n" : ""} läuft</span>` : "") +
+    `<span>${upd}</span><button id="epgupd">EPG aktualisieren</button>`;
+  $("#epgupd").onclick = async e => {
+    e.target.disabled = true; e.target.textContent = "Lädt …";
+    try { const r = await api("/api/epg/update", {method: "POST"}); toast(`${r.programmes} Sendungen geladen`); loadGuide(); }
+    catch (err) { toast(err.message, true); }
+    loadStatus();
+  };
+  renderDays();
+}
+
+/* ---------- Programmraster ---------- */
+function tvDayStart(d) { // Fernsehtag beginnt um 05:00
+  const x = new Date(d); if (x.getHours() < 5) x.setDate(x.getDate() - 1);
+  x.setHours(5, 0, 0, 0); return x;
+}
+function renderDays() {
+  const box = $("#days"); const first = tvDayStart(new Date());
+  const until = status.epg_until ? new Date(status.epg_until * 1000) : new Date(Date.now() + 3 * 864e5);
+  if (!guideDay) guideDay = first;
+  let html = "";
+  for (let d = new Date(first), i = 0; d < until && i < 8; d.setDate(d.getDate() + 1), i++) {
+    const lbl = i === 0 ? "Heute" : i === 1 ? "Morgen" : dayLabel(d);
+    html += `<button data-day="${d.getTime()}" class="${d.getTime() === guideDay.getTime() ? "sel" : ""}">${lbl}</button>`;
+  }
+  box.innerHTML = html;
+}
+$("#days").addEventListener("click", e => {
+  if (!e.target.dataset.day) return;
+  guideDay = new Date(+e.target.dataset.day); renderDays(); loadGuide("20:15");
+});
+document.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => {
+  if (b.dataset.jump === "now") { guideDay = tvDayStart(new Date()); renderDays(); }
+  loadGuide(b.dataset.jump);
+});
+
+async function loadGuide(jump) {
+  if (!guideDay) guideDay = tvDayStart(new Date());
+  guideStart = Math.floor(guideDay.getTime() / 1000);
+  const end = guideStart + 24 * 3600;
+  let rows;
+  try { rows = await api(`/api/epg?start=${guideStart}&end=${end}`); }
+  catch (e) { toast(e.message, true); return; }
+  const px = PX(), width = 24 * 60 * px;
+  const byCh = {}; rows.forEach(r => (byCh[r.channel] ||= []).push(r));
+  let head = `<div class="g-head"><div class="g-corner"></div><div class="g-times" style="width:${width}px">`;
+  for (let m = 0; m < 24 * 60; m += 30) {
+    head += `<div class="g-tick" style="left:${m * px}px">${hm(guideStart + m * 60)}</div>`;
+  }
+  head += "</div></div>";
+  const n = nowS();
+  let body = "";
+  for (const c of channels) {
+    body += `<div class="g-row"><div class="g-ch ${c.has_epg ? "" : "noepg"}" title="${esc(c.name)}">${esc(c.name)}</div><div class="g-track" style="width:${width}px">`;
+    for (const p of byCh[c.id] || []) {
+      const a = Math.max(p.start, guideStart), b = Math.min(p.stop, end);
+      const left = (a - guideStart) / 60 * px, w = Math.max((b - a) / 60 * px - 2, 3);
+      const cls = ["prog", p.stop <= n ? "past" : "", p.start <= n && n < p.stop ? "live" : "", p.timer ? "has-timer" : ""].join(" ");
+      body += `<div class="${cls}" style="left:${left}px;width:${w}px" data-id="${p.id}" title="${esc(hm(p.start) + " " + p.title)}">` +
+              `<div class="t">${esc(p.title)}</div><div class="s">${hm(p.start)}${p.subtitle ? " · " + esc(p.subtitle) : ""}</div></div>`;
+    }
+    if (!c.has_epg) body += `<div class="prog past" style="left:4px;width:260px;cursor:default"><div class="s">Kein Programm verfügbar</div></div>`;
+    body += "</div></div>";
+  }
+  const inner = $("#grid-inner");
+  inner.style.width = `calc(var(--chw) + ${width}px)`;
+  inner.innerHTML = head + body + (n >= guideStart && n < end ? `<div id="nowline" style="left:calc(var(--chw) + ${(n - guideStart) / 60 * px}px)"></div>` : "");
+  inner._progs = Object.fromEntries(rows.map(r => [r.id, r]));
+  if (jump) {
+    let t = jump === "now" ? n - 30 * 60 : null;
+    if (!t) { const [h, m] = jump.split(":").map(Number); const d = new Date(guideDay); if (h < 5) d.setDate(d.getDate() + 1); d.setHours(h, m, 0, 0); t = d.getTime() / 1000 - 15 * 60; }
+    $("#grid").scrollLeft = Math.max(0, (t - guideStart) / 60 * px);
+  } else if (!loadGuide.scrolled) {
+    loadGuide.scrolled = true; $("#grid").scrollLeft = Math.max(0, (n - 30 * 60 - guideStart) / 60 * px);
+  }
+}
+$("#grid").addEventListener("click", e => {
+  const el = e.target.closest(".prog[data-id]"); if (!el) return;
+  openProgramme($("#grid-inner")._progs[el.dataset.id]);
+});
+
+/* ---------- Detail ---------- */
+function openProgramme(p) {
+  const dlg = $("#dlg"), past = p.stop <= nowS();
+  const t = p.timer;
+  $("#dlg-body").innerHTML = `
+    <h3>${esc(p.title)}</h3>
+    <div class="meta">${esc(chName[p.channel] || p.channel)} · ${when(p.start, p.stop)}${p.subtitle ? "<br>" + esc(p.subtitle) : ""}</div>
+    <div class="desc">${esc(p.description || "Keine Beschreibung.")}</div>
+    <div class="acts">
+      ${t ? `<span class="chip ${t.status}">${statusText(t.status)}${t.series ? " · Serie" : ""}</span>
+             ${t.status !== "done" ? `<button class="danger" id="d-del">Timer löschen</button>` : ""}`
+          : past ? `<span class="muted">Sendung ist vorbei.</span>`
+          : `<button class="rec" id="d-rec">● Aufnehmen</button>`}
+      ${past ? "" : `<button id="d-series">Als Serie aufnehmen …</button>`}
+      <button id="d-close" style="margin-left:auto">Schließen</button>
+    </div>
+    <div class="series-opts" id="d-opts">
+      <label><input type="checkbox" id="o-ch" checked> nur auf ${esc(chName[p.channel] || p.channel)}</label>
+      <label><input type="checkbox" id="o-rep" checked> ohne Wiederholungen</label>
+      <label><input type="checkbox" id="o-cont"> Titel enthält „${esc(p.title)}“</label>
+      <button class="primary" id="d-series-ok">Serie anlegen</button>
+    </div>`;
+  $("#d-close").onclick = () => dlg.close();
+  $("#d-rec") && ($("#d-rec").onclick = async () => {
+    try { await api("/api/timers", {method: "POST", body: {programme_id: p.id}}); toast("Timer angelegt"); dlg.close(); refreshCurrent(); }
+    catch (e) { toast(e.message, true); }
+  });
+  $("#d-del") && ($("#d-del").onclick = async () => {
+    try { await api(`/api/timers/${t.id}`, {method: "DELETE"}); toast("Timer gelöscht"); dlg.close(); refreshCurrent(); }
+    catch (e) { toast(e.message, true); }
+  });
+  $("#d-series") && ($("#d-series").onclick = () => $("#d-opts").classList.toggle("show"));
+  $("#d-series-ok") && ($("#d-series-ok").onclick = async () => {
+    // Serientitel: Teil vor dem Doppelpunkt ("Tatort: Stille Nacht" → "Tatort")
+    const title = $("#o-cont").checked ? p.title : p.title.split(/:\s| - /)[0];
+    try {
+      const r = await api("/api/series", {method: "POST", body: {
+        title, channel: $("#o-ch").checked ? p.channel : null,
+        contains: $("#o-cont").checked, skip_repeats: $("#o-rep").checked}});
+      toast(`Serie „${title}“ angelegt, ${r.timers} Timer geplant`); dlg.close(); refreshCurrent();
+    } catch (e) { toast(e.message, true); }
+  });
+  dlg.showModal();
+}
+const statusText = s => ({scheduled: "geplant", recording: "● nimmt auf", done: "aufgenommen", failed: "fehlgeschlagen", cancelled: "abgebrochen"})[s] || s;
+
+function refreshCurrent() {
+  const v = location.hash.slice(1) || "guide";
+  if (v === "guide") loadGuide(); else if (v === "search") runSearch(); else if (v === "timers") loadTimers(); else if (v === "series") loadSeries();
+  loadStatus();
+}
+
+/* ---------- Suche ---------- */
+let searchRows = {};
+async function runSearch() {
+  const q = $("#q").value.trim(), box = $("#results");
+  if (q.length < 2) { box.innerHTML = `<div class="empty">Mindestens zwei Buchstaben eingeben.</div>`; return; }
+  const rows = await api("/api/search?q=" + encodeURIComponent(q)).catch(e => (toast(e.message, true), []));
+  searchRows = Object.fromEntries(rows.map(r => [r.id, r]));
+  box.innerHTML = rows.length ? rows.map(r => `
+    <div class="item click" data-id="${r.id}">
+      <div class="when">${when(r.start, r.stop)}</div><div class="ch">${esc(chName[r.channel] || r.channel)}</div>
+      <div class="what"><div>${esc(r.title)}</div><div class="sub">${esc(r.subtitle || "")}</div></div>
+      ${r.timer ? `<span class="chip ${r.timer.status}">${statusText(r.timer.status)}</span>` : ""}
+    </div>`).join("") : `<div class="empty">Nichts gefunden.</div>`;
+}
+let searchT; $("#q").addEventListener("input", () => { clearTimeout(searchT); searchT = setTimeout(runSearch, 250); });
+$("#results").addEventListener("click", e => { const el = e.target.closest("[data-id]"); el && openProgramme(searchRows[el.dataset.id]); });
+
+/* ---------- Timer ---------- */
+async function loadTimers() {
+  const rows = await api("/api/timers" + ($("#showall").checked ? "?all=1" : "")).catch(e => (toast(e.message, true), []));
+  $("#timerlist").innerHTML = rows.length ? rows.map(t => `
+    <div class="item">
+      <div class="when">${when(t.start, t.stop)}</div><div class="ch">${esc(chName[t.channel] || t.channel)}</div>
+      <div class="what"><div>${esc(t.title || "(ohne Titel)")}</div><div class="sub">${esc([t.subtitle, t.series_id ? "Serie" : "", t.message].filter(Boolean).join(" · "))}</div></div>
+      <span class="chip ${t.status}">${statusText(t.status)}</span>
+      <div class="acts">${["scheduled", "recording"].includes(t.status)
+        ? `<button class="danger" data-del="${t.id}">${t.status === "recording" ? "Stoppen" : "Löschen"}</button>`
+        : `<button data-del="${t.id}">Entfernen</button>`}</div>
+    </div>`).join("") : `<div class="empty">Keine Timer. Im Programm auf eine Sendung klicken, um sie aufzunehmen.</div>`;
+}
+$("#showall").onchange = loadTimers;
+$("#timerlist").addEventListener("click", async e => {
+  const id = e.target.dataset.del; if (!id) return;
+  try { await api(`/api/timers/${id}`, {method: "DELETE"}); loadTimers(); loadStatus(); } catch (err) { toast(err.message, true); }
+});
+$("#manual").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const s = new Date(`${f.get("date")}T${f.get("start")}`), en = new Date(`${f.get("date")}T${f.get("end")}`);
+  if (en <= s) en.setDate(en.getDate() + 1);
+  try {
+    await api("/api/timers", {method: "POST", body: {channel: f.get("channel"), start: s / 1000, stop: en / 1000, title: f.get("title")}});
+    toast("Timer angelegt"); e.target.reset(); initManualForm(); loadTimers();
+  } catch (err) { toast(err.message, true); }
+});
+function initManualForm() {
+  const f = $("#manual"), d = new Date();
+  f.date.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/* ---------- Serien ---------- */
+async function loadSeries() {
+  const rows = await api("/api/series").catch(e => (toast(e.message, true), []));
+  $("#serieslist").innerHTML = rows.length ? rows.map(s => `
+    <div class="item">
+      <div class="what"><div>${esc(s.title)}</div>
+        <div class="sub">${esc(s.channel ? chName[s.channel] || s.channel : "alle Sender")} · ${s.match === "contains" ? "Titel enthält" : "genauer Titel"}${s.skip_repeats ? " · ohne Wiederholungen" : ""}</div></div>
+      <span class="chip scheduled">${s.upcoming} geplant</span>
+      <div class="acts"><button class="danger" data-del="${s.id}">Löschen</button></div>
+    </div>`).join("") : `<div class="empty">Keine Serien-Timer.</div>`;
+}
+$("#serieslist").addEventListener("click", async e => {
+  const id = e.target.dataset.del; if (!id) return;
+  try { await api(`/api/series/${id}`, {method: "DELETE"}); loadSeries(); } catch (err) { toast(err.message, true); }
+});
+$("#seriesform").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    const r = await api("/api/series", {method: "POST", body: {title: f.title.value, channel: f.channel.value || null,
+      contains: f.contains.checked, skip_repeats: f.skip_repeats.checked}});
+    toast(`Serie angelegt, ${r.timers} Timer geplant`); f.title.value = ""; loadSeries();
+  } catch (err) { toast(err.message, true); }
+});
+
+/* ---------- Aufnahmen ---------- */
+const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB";
+async function loadRecordings() {
+  const rows = await api("/api/recordings").catch(e => (toast(e.message, true), []));
+  $("#reclist").innerHTML = rows.length ? rows.map(r => {
+    const url = "/recordings/" + r.path.split("/").map(encodeURIComponent).join("/");
+    return `<div class="item">
+      <div class="what"><div>${esc(r.name)}</div><div class="sub">${size(r.size)} · ${new Date(r.mtime * 1000).toLocaleString("de-DE")}</div></div>
+      <div class="acts">
+        ${r.path.endsWith(".mp4") ? `<button data-play="${esc(url)}" data-name="${esc(r.name)}">▶ Abspielen</button>` : ""}
+        <a class="btn" href="${esc(url)}?download=1">Herunterladen</a>
+        <button class="danger" data-rm="${esc(r.path)}">Löschen</button>
+      </div></div>`;
+  }).join("") : `<div class="empty">Noch keine Aufnahmen.</div>`;
+}
+$("#reclist").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.play) {
+    $("#dlg-body").innerHTML = `<h3>${esc(b.dataset.name)}</h3><video controls autoplay src="${b.dataset.play}"></video>
+      <div class="acts"><button id="d-close" style="margin-left:auto">Schließen</button></div>`;
+    $("#d-close").onclick = () => $("#dlg").close();
+    $("#dlg").showModal();
+  } else if (b.dataset.rm) {
+    if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Wirklich löschen?"; return; }
+    try { await api("/api/recordings/" + b.dataset.rm.split("/").map(encodeURIComponent).join("/"), {method: "DELETE"}); toast("Gelöscht"); loadRecordings(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+$("#dlg").addEventListener("close", () => { const v = $("#dlg video"); v && v.pause(); });
+
+/* ---------- Start ---------- */
+(async function init() {
+  channels = await api("/api/channels").catch(() => []);
+  chName = Object.fromEntries(channels.map(c => [c.id, c.name]));
+  const opts = channels.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  $("#manual").channel.innerHTML = opts;
+  $("#seriesform").channel.innerHTML += opts;
+  initManualForm();
+  await loadStatus();
+  show(location.hash.slice(1) || "guide");
+  setInterval(loadStatus, 30000);
+  setInterval(() => { if ((location.hash.slice(1) || "guide") === "timers") loadTimers(); }, 15000);
+})();
+</script>
+</body>
+</html>

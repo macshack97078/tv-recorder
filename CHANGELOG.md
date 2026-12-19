@@ -1,0 +1,32 @@
+# Änderungen
+
+## v0.3.0 – Weboberfläche (2026-12-19)
+
+- Weboberfläche im Dienst unter `http://<rechner>:8080/`
+  - Programmraster aller Sender mit Tagesauswahl und Sprungmarken (Jetzt, 20:15 …), laufende Sendung und Jetzt-Linie markiert
+  - Sendungsdetails mit Beschreibung; Aufnehmen, Timer löschen, als Serie aufnehmen (Sender, Wiederholungen, Titel enthält)
+  - Suche, Timerliste (auch erledigte), eigene Timer mit freier Zeit
+  - Serien anlegen und löschen, mit Anzahl geplanter Aufnahmen
+  - Aufnahmen im Browser abspielen, herunterladen und löschen
+- JSON-API (`/api/...`) für Programm, Suche, Timer, Serien und Aufnahmen, Grundlage für die spätere MacTV-Anbindung
+- Optionaler Passwortschutz (`TVREC_WEB_PASSWORD`), Schutz vor Cross-Site-Requests
+- Docker Compose veröffentlicht Port 8080 (`WEB_PORT` in der `.env`)
+
+**Update:** `git pull && docker compose up -d --build`
+
+## v0.2.0 – EPG, Timer und Serien (2026-12-19)
+
+- Programmdaten aus XMLTV (Standard: epgshare01 DE, ca. 3 Tage), alle 6 Stunden aktualisiert, in SQLite gespeichert
+- Befehle `tvrec epg update | show | search`
+- Timer aus dem EPG oder mit freier Zeit: `tvrec timer add | list | rm`
+- Serien-Timer: `tvrec series add | list | rm`; genauer Titel passt auch auf „Titel: Folge“, Optionen `--contains` und `--skip-repeats`
+- Timer folgen verschobenen Sendezeiten
+- Dienst `tvrec daemon`: startet Timer pünktlich, setzt nach einem Neustart unterbrochene Aufnahmen fort
+- Docker Compose als Dauerdienst mit Daten-Ordner (`DATA_DIR`)
+
+## v0.1.0 – Aufnahme-Kern (2026-12-19)
+
+- `tvrec record`: Sender für ein Zeitfenster aufnehmen, mit Vor- und Nachlauf
+- Verlustfreier Mitschnitt mit `ffmpeg -c copy`, Fortsetzen nach Stream-Abbruch, Zusammenfügen zu MP4
+- 25 Sender aus MacTV, ZDF-Stream-URL über die ZDF-API, eigene Sender per JSON
+- Dockerfile und Docker Compose mit einstellbarem Zielordner und Benutzer (`.env`)

@@ -14,6 +14,7 @@ ENV TZ=Europe/Berlin \
     TVREC_DATA=/data \
     PYTHONUNBUFFERED=1
 VOLUME ["/recordings", "/data"]
+EXPOSE 8080
 
 ENTRYPOINT ["tvrec"]
 CMD ["daemon"]

@@ -13,6 +13,9 @@ services:
       TVREC_PRE: ${TVREC_PRE:-2}
       TVREC_POST: ${TVREC_POST:-10}
       TVREC_EPG_URL: ${TVREC_EPG_URL:-https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz}
+      TVREC_WEB_PASSWORD: ${TVREC_WEB_PASSWORD:-}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
     volumes:
       - ${RECORDINGS_DIR:-./recordings}:/recordings
       - ${DATA_DIR:-./data}:/data

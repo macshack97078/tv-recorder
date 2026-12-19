@@ -2,7 +2,7 @@
 
 Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) als MP4-Datei. Läuft auf macOS oder als Docker-Container auf einem Server, der rund um die Uhr an ist.
 
-> **Status:** frühe Entwicklung. Aufnahme, EPG, Timer und Serien-Timer funktionieren über die Kommandozeile. Geplant sind eine Weboberfläche und die Anbindung an [MacTV](https://github.com/noestreich/mactv).
+> **Status:** frühe Entwicklung. Aufnahme, EPG, Timer, Serien-Timer und Weboberfläche funktionieren. Geplant ist die Anbindung an [MacTV](https://github.com/noestreich/mactv). Änderungen stehen im [CHANGELOG](CHANGELOG.md).
 
 ## Funktionen
 
@@ -14,6 +14,7 @@ Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) a
 - Programmdaten (EPG) für ca. 3 Tage aus einer freien XMLTV-Quelle, alle 6 Stunden aktualisiert
 - Timer aus dem EPG oder mit freier Zeit; Timer folgen verschobenen Sendezeiten
 - Serien-Timer: jede Ausstrahlung einer Sendung aufnehmen, auf Wunsch ohne Wiederholungen
+- Weboberfläche: Programmraster, Suche, Timer, Serien, Aufnahmen abspielen und herunterladen
 - Dienst (`tvrec daemon`), der rund um die Uhr läuft und nach einem Neustart unterbrochene Aufnahmen fortsetzt
 
 ## Voraussetzungen
@@ -79,6 +80,20 @@ Aufgenommen wird nur, solange der Dienst läuft:
 tvrec daemon
 ```
 
+### Weboberfläche
+
+Der Dienst bringt eine Weboberfläche mit, erreichbar unter `http://<rechner>:8080/`:
+
+- **Programm:** Raster aller Sender für die nächsten Tage. Klick auf eine Sendung zeigt die Beschreibung, dort lässt sie sich aufnehmen oder als Serie planen
+- **Suche:** Sendungen nach Titel finden
+- **Timer:** geplante, laufende und fertige Aufnahmen; eigene Timer mit freier Zeit
+- **Serien:** Serien-Timer anlegen und löschen
+- **Aufnahmen:** MP4 direkt im Browser abspielen, herunterladen, löschen
+
+Die Oberfläche hat standardmäßig **kein Passwort** und ist nur fürs Heimnetz gedacht. Mit `TVREC_WEB_PASSWORD` wird ein Passwort abgefragt (Benutzername beliebig). Nicht ohne Passwort ins Internet freigeben.
+
+Die JSON-API ist in [`tvrecorder/web.py`](tvrecorder/web.py) beschrieben. Schreibende Aufrufe brauchen den Header `X-Requested-With: tv-recorder`.
+
 ### Einstellungen über Umgebungsvariablen
 
 | Variable | Bedeutung | Standard |
@@ -90,6 +105,8 @@ tvrec daemon
 | `TVREC_DATA` | Ordner für die Datenbank | `~/.local/share/tv-recorder` |
 | `TVREC_EPG_URL` | XMLTV-Quelle (auch `.gz`) | epgshare01 DE1 |
 | `TVREC_EPG_REFRESH_HOURS` | EPG-Aktualisierung | `6` |
+| `TVREC_WEB_PORT` | Port der Weboberfläche (`0` = aus) | `8080` |
+| `TVREC_WEB_PASSWORD` | Passwort der Weboberfläche | – |
 | `TZ` | Zeitzone | `Europe/Berlin` |
 
 ### Eigene Sender
@@ -113,6 +130,8 @@ mkdir -p data                      # vorher anlegen, sonst legt Docker ihn als r
 docker compose up -d --build
 docker compose logs -f             # Protokoll ansehen
 ```
+
+Danach ist die Weboberfläche unter `http://<rechner>:8080/` erreichbar (Port über `WEB_PORT` in der `.env` änderbar).
 
 Befehle gibt man im laufenden Container ein:
 

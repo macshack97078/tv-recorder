@@ -238,8 +238,13 @@ def cmd_series_rm(args) -> int:
 
 
 def cmd_daemon(args) -> int:
+    from . import web
     from .scheduler import from_env
-    sched = from_env(db.connect(args.db))
+    db_path = Path(args.db) if args.db else db.default_path()
+    sched = from_env(db.connect(db_path))
+    port = int(os.environ.get("TVREC_WEB_PORT", 8080))
+    if port:
+        web.serve(web.from_env(db_path), os.environ.get("TVREC_WEB_HOST", "0.0.0.0"), port)
 
     def on_signal(signum, _frame):
         logging.getLogger(__name__).info("Signal %s: Dienst wird beendet", signum)
