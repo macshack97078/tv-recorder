@@ -172,6 +172,10 @@ Die Tests erzeugen mit ffmpeg einen lokalen Live-Stream und brauchen kein Intern
 
 Gedacht für private Aufnahmen frei empfangbarer Sendungen zum eigenen Gebrauch. Aufnahmen nicht veröffentlichen oder weitergeben.
 
+## Dank
+
+Dieses Projekt baut auf [MacTV](https://github.com/noestreich/mactv) von Nicolas Oestreich auf, einer Menüleisten-App für macOS zum Fernsehen. Von dort stammen die Senderliste mit den Stream-Adressen und das Verfahren, mit dem die aktuelle ZDF-Stream-Adresse ermittelt wird. Vielen Dank dafür!
+
 ## Lizenz
 
-[MIT](LICENSE). Die Senderliste und die ZDF-URL-Ermittlung stammen aus [MacTV](https://github.com/noestreich/mactv) von Nicolas Oestreich (MIT).
+[MIT](LICENSE). Teile aus MacTV stehen ebenfalls unter der MIT-Lizenz, Copyright © 2026 Nicolas Oestreich. Den vollständigen Lizenztext enthält [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
