@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .channels import Channel, stream_url
+from .channels import Channel, NoSourceError, stream_url, tuner_sources
 
 log = logging.getLogger(__name__)
 
@@ -107,9 +107,21 @@ class Recording:
             if remaining < 2:
                 break
             part = self._part_path(len(parts) + 1)
-            url = stream_url(self.channel)
-            log.info("Aufnahme %s → %s (%.0f s)", self.channel.name, part.name, remaining)
-            rc = self._run_ffmpeg(url, part, remaining)
+            try:
+                url = stream_url(self.channel)
+            except NoSourceError as exc:
+                if self.channel.resolver == "tuner" and not tuner_sources():
+                    log.error("%s", exc)  # ohne Empfänger hilft auch Warten nicht
+                    return RecordingResult(False, None, 0, 0, str(exc))
+                log.warning("%s", exc)
+                url = None
+            except Exception as exc:  # z. B. Empfänger gerade nicht erreichbar
+                log.warning("Stream-Adresse für %s nicht ermittelt: %s", self.channel.name, exc)
+                url = None
+            rc = None
+            if url:
+                log.info("Aufnahme %s → %s (%.0f s)", self.channel.name, part.name, remaining)
+                rc = self._run_ffmpeg(url, part, remaining)
             if part.exists() and part.stat().st_size > 0:
                 parts.append(part)
             elif part.exists():
@@ -128,10 +140,14 @@ class Recording:
                                "vorzeitig gestoppt" if self.stop_event.is_set() else "")
 
     def _run_ffmpeg(self, url: str, part: Path, seconds: float) -> int:
-        cmd = [
-            self.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning",
-            "-user_agent", USER_AGENT,
-            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "20",
+        cmd = [self.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning"]
+        if url.lower().startswith(("http://", "https://")):
+            cmd += ["-user_agent", USER_AGENT,
+                    "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "20"]
+        elif url.lower().startswith("rtsp://"):
+            # SAT>IP und FRITZ!Box liefern per RTSP; Zeitlimit, damit ein Abbruch auffällt
+            cmd += ["-timeout", "10000000"]
+        cmd += [
             "-i", url,
             "-t", f"{seconds:.1f}",
             # Standardauswahl: beste Video- und Tonspur; Untertitel/Daten weglassen

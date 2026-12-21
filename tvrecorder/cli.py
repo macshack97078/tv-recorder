@@ -13,7 +13,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import db, epg, timers
-from .channels import find_channel, load_channels, stream_url
+from .channels import (NoSourceError, find_channel, load_channels, match_tuner, stream_url,
+                       tuner_playlist, tuner_sources)
 from .recorder import Recording
 
 DEFAULT_TZ = os.environ.get("TZ") or "Europe/Berlin"
@@ -62,14 +63,35 @@ def resolve_window(start_s: str, end_s: str | None, duration: timedelta | None,
 
 
 def cmd_channels(args: argparse.Namespace) -> int:
-    for ch in load_channels(args.channels):
-        extra = f"  (URL über {ch.resolver}-API)" if ch.resolver else ""
+    channels = load_channels(args.channels)
+    playlist, problem = None, ""
+    if any(ch.resolver == "tuner" for ch in channels) and tuner_sources():
+        try:
+            playlist = tuner_playlist()
+        except Exception as exc:
+            problem = f"Empfänger nicht erreichbar: {exc}"
+    for ch in channels:
+        extra = ""
+        if ch.resolver == "zdf":
+            extra = "  (URL über ZDF-API)"
+        elif ch.resolver == "tuner" and not ch.url:
+            if playlist is None:
+                extra = "  (Empfänger)"
+            else:
+                extra = "  (Empfänger: gefunden)" if match_tuner(ch, playlist) else "  (Empfänger: nicht gefunden)"
         print(f"{ch.id:<20} {ch.name}{extra}")
+    if any(ch.resolver == "tuner" and not ch.url for ch in channels) and not tuner_sources():
+        print("\nPrivatsender brauchen einen Empfänger im Heimnetz: TVREC_TUNER_M3U setzen (siehe README).")
+    if problem:
+        print("\n" + problem)
     return 0
 
 
 def cmd_url(args: argparse.Namespace) -> int:
-    print(stream_url(find_channel(args.channel, load_channels(args.channels))))
+    try:
+        print(stream_url(find_channel(args.channel, load_channels(args.channels))))
+    except NoSourceError as exc:
+        raise SystemExit(str(exc))
     return 0
 
 

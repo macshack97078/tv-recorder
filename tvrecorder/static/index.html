@@ -244,7 +244,7 @@ const nowS = () => Math.floor(Date.now() / 1000);
 const PX = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--px"));
 const mobile = matchMedia("(max-width: 760px)");
 
-let channels = [], chName = {}, status = {};
+let channels = [], chName = {}, chInfo = {}, status = {};
 // Filterzustand des Programms
 const F = {
   day: null,                     // Date: Beginn des Fernsehtags (05:00)
@@ -408,6 +408,7 @@ function openProgramme(p) {
     <h3>${esc(p.title)}</h3>
     <div class="meta">${esc(chName[p.channel] || p.channel)} · ${when(p.start, p.stop)}${p.subtitle ? "<br>" + esc(p.subtitle) : ""}</div>
     <div class="desc">${esc(p.description || "Keine Beschreibung.")}</div>
+    ${chInfo[p.channel] && chInfo[p.channel].ready === false ? `<div class="desc muted">Für diesen Privatsender ist noch kein Empfänger eingerichtet (TVREC_TUNER_M3U, siehe README). Ohne ihn schlägt die Aufnahme fehl.</div>` : ""}
     <div class="acts">
       ${t ? `<span class="badge ${t.status}">${statusText(t.status)}${t.series ? " · Serie" : ""}</span>
              ${t.status !== "done" ? `<button class="danger" id="d-del">Timer löschen</button>` : ""}`
@@ -556,6 +557,7 @@ $("#dlg").addEventListener("close", () => { const v = $("#dlg video"); v && v.pa
 (async function init() {
   channels = await api("/api/channels").catch(() => []);
   chName = Object.fromEntries(channels.map(c => [c.id, c.name]));
+  chInfo = Object.fromEntries(channels.map(c => [c.id, c]));
   const opts = channels.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
   $("#manual").channel.innerHTML = opts;
   $("#seriesform").channel.innerHTML += opts;

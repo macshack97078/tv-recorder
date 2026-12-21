@@ -1,5 +1,16 @@
 # Änderungen
 
+## v0.5.0 – Privatsender (2026-12-21)
+
+- 25 Privatsender in SD in der Senderliste, mit Programmdaten: RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, Super RTL, n-tv, Nitro, RTLup, VOXup, Sixx, Sat.1 Gold, ProSieben Maxx, Kabel Eins Doku, Tele 5, DMAX, TLC, Sport1, Eurosport 1, Comedy Central, Disney Channel, Toggo plus, Welt Doku, Bibel TV
+- Für Privatsender gibt es keinen frei nutzbaren Internet-Stream. Sie werden von einem TV-Empfänger im Heimnetz aufgenommen (FRITZ!Box Cable, TVHeadend, SAT>IP, HDHomeRun …), dessen M3U-Senderliste in der neuen Einstellung `TVREC_TUNER_M3U` steht. Sender werden über den Namen gefunden, SD hat Vorrang vor den verschlüsselten HD-Fassungen
+- Aufnahme auch von RTSP-Quellen (FRITZ!Box, SAT>IP)
+- `tvrec channels` zeigt, welche Privatsender der Empfänger anbietet
+- Weboberfläche: Hinweis in den Sendungsdetails, wenn für einen Privatsender noch kein Empfänger eingerichtet ist
+- Eigene Senderdatei: bei bekannten Sendern reicht Name und URL, die Programmdaten bleiben erhalten
+
+**Update:** `git pull`, in der `.env` `TVREC_TUNER_M3U=` mit der Adresse der Senderliste eintragen (Beispiele in `.env.example` und README), dann `docker compose up -d --build`
+
 ## v0.4.1 – Lizenzhinweise und Dank an MacTV (2026-12-19)
 
 - Neue Datei `THIRD_PARTY_NOTICES.md` mit dem Copyright-Vermerk und dem vollständigen MIT-Lizenztext von [MacTV](https://github.com/noestreich/mactv), wie es dessen Lizenz verlangt

@@ -1,6 +1,6 @@
 # tv-recorder
 
-Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) als MP4-Datei. Läuft auf macOS oder als Docker-Container auf einem Server, der rund um die Uhr an ist.
+Zeitgesteuerte Aufnahme deutscher TV-Sender (ARD, ZDF, Dritte, Arte, … und mit eigenem Empfänger auch RTL, ProSieben, Sat.1 & Co.) als MP4-Datei. Läuft auf macOS oder als Docker-Container auf einem Server, der rund um die Uhr an ist.
 
 > **Status:** frühe Entwicklung. Aufnahme, EPG, Timer, Serien-Timer und Weboberfläche funktionieren. Geplant ist die Anbindung an [MacTV](https://github.com/noestreich/mactv). Änderungen stehen im [CHANGELOG](CHANGELOG.md).
 
@@ -16,7 +16,8 @@ Zeitgesteuerte Aufnahme deutscher TV-Livestreams (ARD, ZDF, Dritte, Arte, …) a
 - Verlustfrei: der Stream wird mit `ffmpeg -c copy` mitgeschnitten, ohne Neukodierung
 - Robust: reißt der Stream ab, geht die Aufnahme nach einigen Sekunden in einer neuen Teildatei weiter. Am Ende werden alle Teile zu einer Datei zusammengefügt
 - ZDF-Stream-URL wird zur Laufzeit über die ZDF-API ermittelt
-- 25 vorkonfigurierte Sender (Liste aus MacTV), eigene Sender per JSON-Datei
+- 25 öffentlich-rechtliche und weitere Sender per Internet-Stream (Liste aus MacTV), eigene Sender per JSON-Datei
+- 25 Privatsender in SD (RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, …) über einen TV-Empfänger im Heimnetz, z. B. FRITZ!Box Cable, SAT>IP oder TVHeadend
 - Programmdaten (EPG) für ca. 3 Tage aus einer freien XMLTV-Quelle, alle 6 Stunden aktualisiert
 - Timer aus dem EPG oder mit freier Zeit; Timer folgen verschobenen Sendezeiten
 - Serien-Timer: jede Ausstrahlung einer Sendung aufnehmen, auf Wunsch ohne Wiederholungen
@@ -108,12 +109,31 @@ Die JSON-API ist in [`tvrecorder/web.py`](tvrecorder/web.py) beschrieben. Schrei
 | `TVREC_PRE` / `TVREC_POST` | Vor-/Nachlauf in Minuten | `2` / `10` |
 | `TVREC_CONTAINER` | `mp4` oder `ts` | `mp4` |
 | `TVREC_CHANNELS` | JSON-Datei mit eigenen Sendern | – |
+| `TVREC_TUNER_M3U` | M3U-Senderliste(n) des eigenen Empfängers für Privatsender, mit Komma getrennt | – |
 | `TVREC_DATA` | Ordner für die Datenbank | `~/.local/share/tv-recorder` |
 | `TVREC_EPG_URL` | XMLTV-Quelle (auch `.gz`) | epgshare01 DE1 |
 | `TVREC_EPG_REFRESH_HOURS` | EPG-Aktualisierung | `6` |
 | `TVREC_WEB_PORT` | Port der Weboberfläche (`0` = aus) | `8080` |
 | `TVREC_WEB_PASSWORD` | Passwort der Weboberfläche | – |
 | `TZ` | Zeitzone | `Europe/Berlin` |
+
+### Privatsender (RTL, ProSieben, Sat.1 …)
+
+Die Privatsender bieten keinen frei nutzbaren Internet-Stream an: live gibt es sie nur bei Diensten mit Anmeldung, Kopierschutz und ohne Aufnahmefunktion (Joyn, RTL+, Zattoo, waipu.tv). In **SD-Qualität** sind sie aber unverschlüsselt und kostenlos über **Satellit** (Astra 19,2° Ost) und in vielen **Kabelnetzen** zu empfangen. Die HD-Fassungen sind verschlüsselt (HD+, Kabel-Pakete) und lassen sich nicht aufnehmen.
+
+tv-recorder nimmt die Privatsender deshalb von einem TV-Empfänger im Heimnetz auf, der seine Sender als M3U-Liste anbietet. Die Sender stehen samt Programm schon in der Liste; es fehlt nur die Adresse dieser Liste:
+
+| Empfänger | `TVREC_TUNER_M3U` |
+|---|---|
+| FRITZ!Box Cable mit DVB-C (z. B. 6490, 6591, 6690) | `http://fritz.box/dvb/m3u/tvsd.m3u` |
+| TVHeadend (Sat, Kabel, SAT>IP-Tuner) | `http://SERVER:9981/playlist/channels` |
+| SAT>IP-Server mit M3U (z. B. Digibit, Octopus Net, minisatip) | Adresse der M3U-Liste laut Handbuch |
+| HDHomeRun | `http://hdhomerun.local/lineup.m3u` |
+| Enigma2-Receiver (VU+, Dreambox) | Senderliste als M3U exportieren und als Datei angeben |
+
+Mehrere Listen mit Komma trennen, zum Beispiel SD- und HD-Liste der FRITZ!Box. Der Sender wird über seinen Namen gefunden („RTL Television“ passt zu RTL, „SAT.1“ zu Sat.1), SD-Einträge haben Vorrang. `tvrec channels` zeigt, welche Privatsender im Empfänger gefunden wurden. Passt ein Name nicht, trägt man den Sender mit seiner Adresse in die Senderdatei ein (siehe unten), die Programmdaten bleiben erhalten.
+
+Hinweise: Jede laufende Aufnahme belegt einen Tuner des Empfängers (je nach Kabelnetz sind die Privatsender in SD teils verschlüsselt). Eine FRITZ!Box liefert per RTSP, das reicht für ffmpeg ohne weitere Einstellungen.
 
 ### Eigene Sender
 
@@ -123,7 +143,7 @@ Die JSON-API ist in [`tvrecorder/web.py`](tvrecorder/web.py) beschrieben. Schrei
 ]
 ```
 
-Ein Eintrag mit dem Namen eines Standardsenders ersetzt diesen. `epg_id` ist die Kanal-ID in der XMLTV-Datei.
+Ein Eintrag mit dem Namen eines Standardsenders ersetzt diesen. `epg_id` ist die Kanal-ID in der XMLTV-Datei; bei bekannten Sendern kann sie wegbleiben, etwa `{"name": "RTL", "url": "http://receiver/rtl.ts"}`.
 
 ## Docker
 

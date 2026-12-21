@@ -1,6 +1,15 @@
 """Senderliste und Auflösung der Stream-URLs.
 
-Die Standardliste stammt aus MacTV (https://github.com/noestreich/mactv, MIT).
+Die öffentlich-rechtlichen Sender und ihre Stream-Adressen stammen aus MacTV
+(https://github.com/noestreich/mactv, MIT).
+
+Private Sender (RTL, ProSieben, Sat.1 …) haben keinen frei nutzbaren
+Internet-Stream. In SD-Qualität sind sie aber unverschlüsselt über Satellit
+(Astra 19,2° Ost) und in vielen Kabelnetzen zu empfangen. Die Stream-Adresse
+kommt deshalb von einem Empfänger im Heimnetz, der eine M3U-Senderliste
+anbietet (FRITZ!Box Cable, SAT>IP-Server, TVHeadend, HDHomeRun, Enigma2 …),
+siehe ``TVREC_TUNER_M3U`` und ``resolve_tuner``.
+
 Eigene Sender lassen sich über eine JSON-Datei ergänzen oder überschreiben
 (siehe ``load_channels``).
 """
@@ -10,6 +19,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+import time
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,7 +30,7 @@ from pathlib import Path
 class Channel:
     name: str
     url: str
-    resolver: str | None = None  # z. B. "zdf": URL wird zur Laufzeit ermittelt
+    resolver: str | None = None  # "zdf" oder "tuner": URL wird zur Laufzeit ermittelt
     aliases: tuple[str, ...] = field(default=())
     epg_id: str | None = None    # Kanal-ID in der XMLTV-Quelle
 
@@ -64,22 +75,60 @@ DEFAULT_CHANNELS: list[Channel] = [
 ]
 
 
+def _tuner(name: str, epg_id: str, *aliases: str) -> Channel:
+    """Privatsender: die Stream-Adresse liefert der eigene Empfänger (siehe ``resolve_tuner``)."""
+    return Channel(name, "", resolver="tuner", aliases=aliases, epg_id=epg_id)
+
+
+# Frei empfangbare Privatsender in SD (Astra 19,2° Ost, viele Kabelnetze).
+# Die Aliase sind die Namen, unter denen Empfänger die Sender üblicherweise führen.
+PRIVATE_CHANNELS: list[Channel] = [
+    _tuner("RTL", "RTL.de", "RTL Television"),
+    _tuner("Sat.1", "SAT.1.de", "Sat1"),
+    _tuner("ProSieben", "ProSieben.de", "Pro7", "Pro 7"),
+    _tuner("VOX", "VOX.de"),
+    _tuner("Kabel Eins", "kabel.eins.de", "kabel1", "Kabel 1"),
+    _tuner("RTLZWEI", "RTLZWEI.de", "RTL2", "RTL II", "RTL Zwei"),
+    _tuner("Super RTL", "SUPER.RTL.de"),
+    _tuner("n-tv", "ntv.de"),
+    _tuner("Nitro", "NITRO.de", "RTL Nitro"),
+    _tuner("RTLup", "RTLup.de", "RTLplus"),
+    _tuner("VOXup", "VOXup.de"),
+    _tuner("Sixx", "sixx.de"),
+    _tuner("Sat.1 Gold", "SAT.1.Gold.de", "Sat1 Gold"),
+    _tuner("ProSieben Maxx", "ProSieben.MAXX.de", "Pro7 Maxx"),
+    _tuner("Kabel Eins Doku", "kabel.eins.Doku.de", "kabel1 Doku"),
+    _tuner("Tele 5", "Tele.5.de", "Tele5"),
+    _tuner("DMAX", "DMAX.de"),
+    _tuner("TLC", "TLC.de"),
+    _tuner("Sport1", "SPORT1.de", "Sport 1"),
+    _tuner("Eurosport 1", "Eurosport.1.de", "Eurosport", "Eurosport 1 Deutschland"),
+    _tuner("Comedy Central", "Comedy.Central.de"),
+    _tuner("Disney Channel", "Disney.Channel.de"),
+    _tuner("Toggo plus", "TOGGO.plus.de"),
+    _tuner("Welt Doku", "N24.DOKU.de", "N24 Doku"),
+    _tuner("Bibel TV", "Bibel.TV.de"),
+]
+
+
 def load_channels(path: str | os.PathLike | None = None) -> list[Channel]:
     """Standardsender plus optionale Einträge aus einer JSON-Datei.
 
     Format: ``[{"name": "...", "url": "...", "resolver": null, "epg_id": "..."}]``. Ein Eintrag
-    mit gleichem Namen ersetzt den Standardsender.
+    mit gleichem Namen ersetzt den Standardsender. Für einen Privatsender reicht
+    ``{"name": "RTL", "url": "..."}``: die EPG-Kennung wird übernommen.
     """
-    channels = {c.id: c for c in DEFAULT_CHANNELS}
+    channels = {c.id: c for c in DEFAULT_CHANNELS + PRIVATE_CHANNELS}
     path = path or os.environ.get("TVREC_CHANNELS")
     if path and Path(path).is_file():
         for entry in json.loads(Path(path).read_text(encoding="utf-8")):
+            known = channels.get(slugify(entry["name"]))
             ch = Channel(
                 name=entry["name"],
                 url=entry["url"],
                 resolver=entry.get("resolver"),
-                aliases=tuple(entry.get("aliases", ())),
-                epg_id=entry.get("epg_id"),
+                aliases=tuple(entry.get("aliases", known.aliases if known else ())),
+                epg_id=entry.get("epg_id", known.epg_id if known else None),
             )
             channels[ch.id] = ch
     return list(channels.values())
@@ -146,17 +195,117 @@ def resolve_zdf(timeout: float = 15) -> str | None:
     return None
 
 
-RESOLVERS = {"zdf": resolve_zdf}
+# --- Eigener Empfänger (Privatsender) ----------------------------------------
+# TVREC_TUNER_M3U nennt eine oder mehrere M3U-Senderlisten (URL oder Datei,
+# getrennt durch Leerzeichen oder Komma), zum Beispiel
+#   FRITZ!Box Cable:  http://fritz.box/dvb/m3u/tvsd.m3u
+#   TVHeadend:        http://tvheadend:9981/playlist/channels
+#   HDHomeRun:        http://hdhomerun.local/lineup.m3u
+# Der Sender wird über seinen Namen (oder einen Alias) gefunden. SD-Einträge
+# haben Vorrang, weil die HD-Fassungen der Privatsender verschlüsselt sind.
+TUNER_CACHE_SECONDS = 600
+_tuner_cache: dict[str, tuple[float, list[tuple[str, str]]]] = {}
+_tuner_lock = threading.Lock()
+
+
+class NoSourceError(LookupError):
+    """Für den Sender ist keine Stream-Adresse bekannt."""
+
+
+def tuner_sources() -> list[str]:
+    return [s for s in re.split(r"[\s,]+", os.environ.get("TVREC_TUNER_M3U", "")) if s]
+
+
+def parse_m3u(text: str) -> list[tuple[str, str]]:
+    """Liefert (Sendername, URL) aus einer M3U-Liste."""
+    entries: list[tuple[str, str]] = []
+    name = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("#EXTINF"):
+            name = line.rsplit(",", 1)[-1].strip() if "," in line else None
+            if not name:
+                m = re.search(r'tvg-name="([^"]+)"', line)
+                name = m.group(1) if m else None
+        elif line and not line.startswith("#"):
+            if name:
+                entries.append((name, line))
+            name = None
+    return entries
+
+
+def _read_source(src: str, timeout: float) -> str:
+    if re.match(r"^[a-z]+://", src, re.I):
+        req = urllib.request.Request(src, headers={"User-Agent": "tv-recorder"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read().decode("utf-8", "replace")
+    return Path(src).read_text(encoding="utf-8", errors="replace")
+
+
+def tuner_playlist(timeout: float = 15) -> list[tuple[str, str]]:
+    """Alle Einträge der konfigurierten Empfänger-Listen (10 Minuten zwischengespeichert)."""
+    entries: list[tuple[str, str]] = []
+    for src in tuner_sources():
+        with _tuner_lock:
+            cached = _tuner_cache.get(src)
+            if cached and time.monotonic() - cached[0] < TUNER_CACHE_SECONDS:
+                entries += cached[1]
+                continue
+        items = parse_m3u(_read_source(src, timeout))
+        with _tuner_lock:
+            _tuner_cache[src] = (time.monotonic(), items)
+        entries += items
+    return entries
+
+
+def _match_key(name: str) -> tuple[str, bool]:
+    """Vergleichsschlüssel ohne Satzzeichen; zweiter Wert: HD-Fassung."""
+    key = re.sub(r"[^a-z0-9]+", "", slugify(name))
+    if key.endswith("hd"):
+        return key[:-2], True
+    if key.endswith("sd"):
+        return key[:-2], False
+    return key, False
+
+
+def match_tuner(channel: Channel, entries: list[tuple[str, str]]) -> str | None:
+    wanted = {_match_key(n)[0] for n in (channel.name, *channel.aliases)}
+    hd_url = None
+    for name, url in entries:
+        key, hd = _match_key(name)
+        if key in wanted:
+            if not hd:
+                return url
+            hd_url = hd_url or url
+    return hd_url
+
+
+def resolve_tuner(channel: Channel, timeout: float = 15) -> str | None:
+    return match_tuner(channel, tuner_playlist(timeout))
+
+
+RESOLVERS = {"zdf": lambda channel: resolve_zdf(), "tuner": resolve_tuner}
 
 
 def stream_url(channel: Channel) -> str:
-    """Liefert die aktuelle Stream-URL; fällt bei Fehlern auf die feste URL zurück."""
+    """Liefert die aktuelle Stream-URL; fällt bei Fehlern auf die feste URL zurück.
+
+    Ist gar keine Adresse bekannt (Privatsender ohne Empfänger), gibt es
+    ``NoSourceError``.
+    """
     resolver = RESOLVERS.get(channel.resolver or "")
     if resolver:
         try:
-            url = resolver()
+            url = resolver(channel)
             if url:
                 return url
         except Exception:  # Netzwerk/API-Fehler: feste URL ist der Fallback
-            pass
+            if not channel.url:
+                raise
+    if not channel.url:
+        if channel.resolver == "tuner" and not tuner_sources():
+            raise NoSourceError(
+                f"Für {channel.name} ist kein Empfänger eingerichtet: TVREC_TUNER_M3U setzen "
+                "oder den Sender mit URL in der Senderdatei (TVREC_CHANNELS) eintragen.")
+        raise NoSourceError(f"{channel.name} steht in keiner Senderliste des Empfängers.")
     return channel.url

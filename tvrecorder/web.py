@@ -38,7 +38,7 @@ from importlib import resources
 from pathlib import Path
 
 from . import __version__, db, epg, timers
-from .channels import Channel, load_channels
+from .channels import Channel, load_channels, tuner_sources
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +80,10 @@ class App:
                 "recording": running, "now": int(time.time())}
 
     def channels_(self, q, body):
-        return [{"id": c.id, "name": c.name, "has_epg": bool(c.epg_id)} for c in self.channels]
+        return [{"id": c.id, "name": c.name, "has_epg": bool(c.epg_id),
+                 "source": "tuner" if tuner else "web",
+                 "ready": not tuner or bool(tuner_sources())}
+                for c in self.channels for tuner in [c.resolver == "tuner" and not c.url]]
 
     def _with_timers(self, c, rows):
         out = []
