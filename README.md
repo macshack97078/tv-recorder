@@ -16,8 +16,8 @@ Zeitgesteuerte Aufnahme deutscher TV-Sender (ARD, ZDF, Dritte, Arte, … und mit
 - Verlustfrei: der Stream wird mit `ffmpeg -c copy` mitgeschnitten, ohne Neukodierung
 - Robust: reißt der Stream ab, geht die Aufnahme nach einigen Sekunden in einer neuen Teildatei weiter. Am Ende werden alle Teile zu einer Datei zusammengefügt
 - ZDF-Stream-URL wird zur Laufzeit über die ZDF-API ermittelt
-- 25 öffentlich-rechtliche und weitere Sender per Internet-Stream (Liste aus MacTV), eigene Sender per JSON-Datei
-- 25 Privatsender in SD (RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, …) über einen TV-Empfänger im Heimnetz, z. B. FRITZ!Box Cable, SAT>IP oder TVHeadend
+- 26 Sender per Internet-Stream (öffentlich-rechtliche aus der MacTV-Liste, dazu Welt, Deluxe Music und Bibel TV), eigene Sender per JSON-Datei
+- 24 Privatsender in SD (RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, …) über einen TV-Empfänger im Heimnetz, z. B. FRITZ!Box Cable, SAT>IP oder TVHeadend
 - Programmdaten (EPG) für ca. 3 Tage aus einer freien XMLTV-Quelle, alle 6 Stunden aktualisiert
 - Timer aus dem EPG oder mit freier Zeit; Timer folgen verschobenen Sendezeiten
 - Serien-Timer: jede Ausstrahlung einer Sendung aufnehmen, auf Wunsch ohne Wiederholungen

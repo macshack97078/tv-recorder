@@ -2,7 +2,8 @@
 
 ## v0.5.0 – Privatsender (2026-12-21)
 
-- 25 Privatsender in SD in der Senderliste, mit Programmdaten: RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, Super RTL, n-tv, Nitro, RTLup, VOXup, Sixx, Sat.1 Gold, ProSieben Maxx, Kabel Eins Doku, Tele 5, DMAX, TLC, Sport1, Eurosport 1, Comedy Central, Disney Channel, Toggo plus, Welt Doku, Bibel TV
+- 24 Privatsender in SD in der Senderliste, mit Programmdaten: RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, Super RTL, n-tv, Nitro, RTLup, VOXup, Sixx, Sat.1 Gold, ProSieben Maxx, Kabel Eins Doku, Tele 5, DMAX, TLC, Sport1, Eurosport 1, Comedy Central, Disney Channel, Toggo plus, Welt Doku
+- Bibel TV als Internet-Stream (frei zugänglicher Stream des Senders, ohne Empfänger)
 - Für Privatsender gibt es keinen frei nutzbaren Internet-Stream. Sie werden von einem TV-Empfänger im Heimnetz aufgenommen (FRITZ!Box Cable, TVHeadend, SAT>IP, HDHomeRun …), dessen M3U-Senderliste in der neuen Einstellung `TVREC_TUNER_M3U` steht. Sender werden über den Namen gefunden, SD hat Vorrang vor den verschlüsselten HD-Fassungen
 - Aufnahme auch von RTSP-Quellen (FRITZ!Box, SAT>IP)
 - `tvrec channels` zeigt, welche Privatsender der Empfänger anbietet

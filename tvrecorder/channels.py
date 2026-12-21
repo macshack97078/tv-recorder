@@ -72,6 +72,8 @@ DEFAULT_CHANNELS: list[Channel] = [
     Channel("Deluxe Music", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/13456/13456_264_live.m3u8", epg_id="DELUXE.MUSIC.de"),
     Channel("Deluxe Dance", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/64733/64733_264_live.m3u8"),
     Channel("Deluxe Rap", "https://sdn-global-live-streaming-packager-cache.3qsdn.com/65183/65183_264_live.m3u8"),
+    # Privatsender mit eigenem, frei zugänglichem Stream
+    Channel("Bibel TV", "https://bibint01.iptv-playoutcenter.de/bibint01/bibint01.stream_all/playlist.m3u8", epg_id="Bibel.TV.de"),
 ]
 
 
@@ -107,7 +109,6 @@ PRIVATE_CHANNELS: list[Channel] = [
     _tuner("Disney Channel", "Disney.Channel.de"),
     _tuner("Toggo plus", "TOGGO.plus.de"),
     _tuner("Welt Doku", "N24.DOKU.de", "N24 Doku"),
-    _tuner("Bibel TV", "Bibel.TV.de"),
 ]
 
 
