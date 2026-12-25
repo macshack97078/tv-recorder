@@ -43,3 +43,9 @@ def live_hls(tmp_path):
     gen.wait(5)
 
 
+
+
+@pytest.fixture(autouse=True)
+def _own_data_dir(tmp_path, monkeypatch):
+    """Jeder Test hat einen eigenen Datenordner (für übernommene Sender)."""
+    monkeypatch.setenv("TVREC_DATA", str(tmp_path / "data"))

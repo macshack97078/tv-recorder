@@ -30,7 +30,7 @@ class Scheduler:
         self.pre, self.post = pre, post
         self.container = container
         self.tz = ZoneInfo(tz)
-        self.channels = channels if channels is not None else load_channels()
+        self._channels = channels  # None: bei jedem Zugriff neu lesen (übernommene Sender)
         self.epg_url = epg_url
         self.auto_epg = auto_epg
         self.running: dict[int, tuple[Recording, threading.Thread]] = {}
@@ -91,6 +91,10 @@ class Scheduler:
         horizon = int(now + self.pre.total_seconds() + LEAD)
         for t in timers.due(self.conn, horizon):
             self.start_timer(t)
+
+    @property
+    def channels(self) -> list[Channel]:
+        return self._channels if self._channels is not None else load_channels()
 
     def start_timer(self, t: sqlite3.Row) -> None:
         tid = t["id"]

@@ -133,3 +133,31 @@ def test_password(server):
     assert call(url + "/api/status", headers=auth)[0] == 200
     wrong = {"Authorization": "Basic " + base64.b64encode(b"egal:falsch").decode()}
     assert call(url + "/api/status", headers=wrong)[0] == 401
+
+
+def test_directory_api(tmp_path, monkeypatch):
+    from tvrecorder import directory
+    m3u = tmp_path / "de.m3u"
+    m3u.write_text('#EXTM3U\n#EXTINF:-1 tvg-id="VOX.de@SD" group-title="General",VOX\n'
+                   'https://example.invalid/vox.m3u8\n', encoding="utf-8")
+    monkeypatch.setenv("TVREC_DIRECTORY_URL", str(m3u))
+    directory._cache = None
+    app = web.App(tmp_path / "t.db", tmp_path / "rec")  # Senderliste wird jedes Mal neu gelesen
+    srv = web.serve(app, "127.0.0.1", 0)
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        st, data, _ = call(url + "/api/directory")
+        assert st == 200 and "nicht von tv-recorder gepflegt oder geprüft" in data["notice"]
+        vox = data["channels"][0]
+        assert vox["known"] == "VOX" and not vox["added"]
+        st, _, _ = call(url + "/api/directory/add", "POST", {"nrs": [vox["nr"]]})
+        assert st == 200
+        chans = {c["id"]: c for c in call(url + "/api/channels")[1]}
+        assert chans["vox"]["origin"] == "iptv-org" and chans["vox"]["ready"] and chans["vox"]["has_epg"]
+        assert call(url + "/api/directory")[1]["channels"][0]["added"]
+        assert call(url + "/api/channels/vox", "DELETE")[0] == 200
+        assert call(url + "/api/channels/vox", "DELETE")[0] == 404
+        assert not {c["id"]: c for c in call(url + "/api/channels")[1]}["vox"]["ready"]
+    finally:
+        srv.shutdown()
+        directory._cache = None

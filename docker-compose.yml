@@ -14,6 +14,8 @@ services:
       TVREC_POST: ${TVREC_POST:-10}
       TVREC_EPG_URL: ${TVREC_EPG_URL:-https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz}
       TVREC_WEB_PASSWORD: ${TVREC_WEB_PASSWORD:-}
+      TVREC_TUNER_M3U: ${TVREC_TUNER_M3U:-}
+      TVREC_DIRECTORY_URL: ${TVREC_DIRECTORY_URL:-https://iptv-org.github.io/iptv/countries/de.m3u}
     ports:
       - "${WEB_PORT:-8080}:8080"
     volumes:

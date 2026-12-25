@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .channels import Channel, stream_url
+from .channels import Channel, NoSourceError, stream_sources, tuner_sources
 
 log = logging.getLogger(__name__)
 
@@ -100,6 +100,7 @@ class Recording:
 
         (self.output_dir / ".parts").mkdir(parents=True, exist_ok=True)
         parts: list[Path] = []
+        failures = 0  # Versuche ohne Daten, wählt die nächste Adresse
         began = self._now()
 
         while not self.stop_event.is_set():
@@ -107,13 +108,30 @@ class Recording:
             if remaining < 2:
                 break
             part = self._part_path(len(parts) + 1)
-            url = stream_url(self.channel)
-            log.info("Aufnahme %s → %s (%.0f s)", self.channel.name, part.name, remaining)
-            rc = self._run_ffmpeg(url, part, remaining)
+            try:
+                sources = stream_sources(self.channel)
+            except NoSourceError as exc:
+                if self.channel.resolver == "tuner" and not self.channel.url and not tuner_sources():
+                    log.error("%s", exc)  # ohne jede Quelle hilft auch Warten nicht
+                    return RecordingResult(False, None, 0, 0, str(exc))
+                log.warning("%s", exc)
+                sources = []
+            except Exception as exc:  # z. B. Empfänger gerade nicht erreichbar
+                log.warning("Stream-Adresse für %s nicht ermittelt: %s", self.channel.name, exc)
+                sources = []
+            rc = None
+            if sources:
+                # Kam beim letzten Versuch nichts an, ist die nächste Adresse dran
+                url = sources[failures % len(sources)]
+                if len(sources) > 1:
+                    log.info("Adresse %d von %d", failures % len(sources) + 1, len(sources))
+                log.info("Aufnahme %s → %s (%.0f s)", self.channel.name, part.name, remaining)
+                rc = self._run_ffmpeg(url, part, remaining)
             if part.exists() and part.stat().st_size > 0:
                 parts.append(part)
-            elif part.exists():
-                part.unlink()
+            else:
+                failures += 1
+                part.unlink(missing_ok=True)
             remaining = (self.record_until - self._now()).total_seconds()
             if remaining >= 2 and not self.stop_event.is_set():
                 log.warning("ffmpeg endete vorzeitig (Code %s), neuer Versuch in %.0f s", rc, self.retry_delay)
@@ -128,10 +146,14 @@ class Recording:
                                "vorzeitig gestoppt" if self.stop_event.is_set() else "")
 
     def _run_ffmpeg(self, url: str, part: Path, seconds: float) -> int:
-        cmd = [
-            self.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning",
-            "-user_agent", USER_AGENT,
-            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "20",
+        cmd = [self.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning"]
+        if url.lower().startswith(("http://", "https://")):
+            cmd += ["-user_agent", USER_AGENT,
+                    "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "20"]
+        elif url.lower().startswith("rtsp://"):
+            # SAT>IP und FRITZ!Box liefern per RTSP; Zeitlimit, damit ein Abbruch auffällt
+            cmd += ["-timeout", "10000000"]
+        cmd += [
             "-i", url,
             "-t", f"{seconds:.1f}",
             # Standardauswahl: beste Video- und Tonspur; Untertitel/Daten weglassen

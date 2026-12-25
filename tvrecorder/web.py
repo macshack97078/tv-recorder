@@ -7,6 +7,9 @@ API (alle Zeiten Unix-Sekunden):
 
     GET    /api/status
     GET    /api/channels
+    DELETE /api/channels/<id>     übernommenen Sender entfernen
+    GET    /api/directory[?refresh=1]   Senderverzeichnis (iptv-org), nur auf Anforderung geladen
+    POST   /api/directory/add     {"nrs": [1, 2]}
     GET    /api/epg?start=&end=[&channel=]
     GET    /api/search?q=
     POST   /api/epg/update
@@ -38,7 +41,8 @@ from importlib import resources
 from pathlib import Path
 
 from . import __version__, db, epg, timers
-from .channels import Channel, load_channels
+from . import directory
+from .channels import Channel, has_source, load_channels, remove_user_channel, save_user_channel
 
 log = logging.getLogger(__name__)
 
@@ -60,11 +64,15 @@ class App:
                  password: str | None = None, epg_url: str = epg.EPG_URL) -> None:
         self.db_path = db_path
         self.output_dir = Path(output_dir)
-        self.channels = channels if channels is not None else load_channels()
+        self._channels = channels  # None: bei jedem Zugriff neu lesen (übernommene Sender)
         self.password = password
         self.epg_url = epg_url
         self._epg_lock = threading.Lock()
         self.index_html = resources.files("tvrecorder").joinpath("static/index.html").read_bytes()
+
+    @property
+    def channels(self) -> list[Channel]:
+        return self._channels if self._channels is not None else load_channels()
 
     def conn(self):
         return db.connect(self.db_path)
@@ -80,7 +88,59 @@ class App:
                 "recording": running, "now": int(time.time())}
 
     def channels_(self, q, body):
-        return [{"id": c.id, "name": c.name, "has_epg": bool(c.epg_id)} for c in self.channels]
+        return [{"id": c.id, "name": c.name, "has_epg": bool(c.epg_id), "url": c.url or None,
+                 "origin": c.origin, "private": c.resolver == "tuner", "ready": has_source(c)}
+                for c in self.channels]
+
+    def channels_delete(self, q, body, cid):
+        if not remove_user_channel(cid):
+            raise ApiError(404, "Dieser Sender wurde nicht aus dem Senderverzeichnis übernommen")
+        return {"ok": True}
+
+    def directory_list(self, q, body):
+        try:
+            entries = directory.load(refresh=q.get("refresh") == "1")
+        except Exception as e:
+            raise ApiError(502, f"Senderverzeichnis nicht erreichbar: {e}")
+        have = {c.url for c in self.channels if c.url}
+        out = []
+        for e in entries:
+            d = e.as_dict()
+            known = directory.known_channel(e)
+            d["known"] = known.name if known else None
+            d["added"] = e.url in have
+            out.append(d)
+        return {"notice": directory.NOTICE, "source": directory.SOURCE_NAME, "channels": out}
+
+    def directory_add(self, q, body):
+        try:
+            nrs = {int(n) for n in body.get("nrs") or []}
+        except (TypeError, ValueError):
+            raise ApiError(400, "Ungültige Angaben")
+        if not nrs:
+            raise ApiError(400, "Keine Sender gewählt")
+        try:
+            entries = {e.nr: e for e in directory.load()}
+        except Exception as e:
+            raise ApiError(502, f"Senderverzeichnis nicht erreichbar: {e}")
+        epg_ids = directory.epg_ids_from_meta(db.get_meta(self.conn(), "epg_channel_ids"))
+        added, new_epg = [], False
+        for n in sorted(nrs):
+            if n not in entries:
+                continue
+            known = directory.known_channel(entries[n])
+            ch = save_user_channel(directory.to_user_entry(entries[n], epg_ids))
+            added.append({"id": ch.id, "name": ch.name, "has_epg": bool(ch.epg_id)})
+            new_epg = new_epg or (ch.epg_id is not None and known is None)
+        if new_epg:  # Programmdaten der neuen Sender gleich nachladen
+            threading.Thread(target=self._epg_background, daemon=True).start()
+        return {"added": added}
+
+    def _epg_background(self) -> None:
+        try:
+            self.epg_update({}, {})
+        except ApiError as e:
+            log.info("EPG nach Übernahme nicht aktualisiert: %s", e)
 
     def _with_timers(self, c, rows):
         out = []
@@ -206,6 +266,9 @@ class App:
     ROUTES = [
         ("GET", r"/api/status", "status"),
         ("GET", r"/api/channels", "channels_"),
+        ("DELETE", r"/api/channels/([a-z0-9-]+)", "channels_delete"),
+        ("GET", r"/api/directory", "directory_list"),
+        ("POST", r"/api/directory/add", "directory_add"),
         ("GET", r"/api/epg", "epg_"),
         ("GET", r"/api/search", "search"),
         ("POST", r"/api/epg/update", "epg_update"),

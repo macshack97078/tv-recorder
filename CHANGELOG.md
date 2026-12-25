@@ -1,5 +1,22 @@
 # Änderungen
 
+## v0.5.0 – Privatsender und Senderverzeichnis (2026-12-25)
+
+- 24 Privatsender in der Senderliste, mit Programmdaten: RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, Super RTL, n-tv, Nitro, RTLup, VOXup, Sixx, Sat.1 Gold, ProSieben Maxx, Kabel Eins Doku, Tele 5, DMAX, TLC, Sport1, Eurosport 1, Comedy Central, Disney Channel, Toggo plus, Welt Doku
+- **Senderverzeichnis** wie in MacTV: Die offene Senderliste von iptv-org wird auf Knopfdruck geladen, lässt sich durchsuchen und filtern („Nur deutsche TV-Sender“, Kategorien), einzelne Sender werden übernommen. Bekannte Sender behalten ihre Programmdaten, für neue wird die EPG-Kennung gesucht
+  - Weboberfläche: neue Seite **Sender** mit allen Sendern, ihrer Quelle und dem Verzeichnis
+  - Kommandozeile: `tvrec directory search | add | rm`
+  - Die Einträge sind ungeprüfte Fremdquellen und überall so gekennzeichnet. Im Repository stehen keine Adressen daraus. `TVREC_DIRECTORY_URL=off` schaltet das Verzeichnis ab
+- **Eigener TV-Empfänger** als zuverlässigere Quelle: FRITZ!Box Cable, TVHeadend, SAT>IP, HDHomeRun über ihre M3U-Senderliste (`TVREC_TUNER_M3U`). Er hat Vorrang vor übernommenen Adressen. SD vor den verschlüsselten HD-Fassungen
+- Fällt ein Stream aus, wechselt die Aufnahme zur nächsten bekannten Adresse
+- Aufnahme auch von RTSP-Quellen (FRITZ!Box, SAT>IP)
+- Bibel TV als Internet-Stream des Senders
+- Eigene Senderdatei: bei bekannten Sendern reichen Name und URL, die Programmdaten bleiben erhalten
+
+<img src="https://github.com/macshack97078/tv-recorder/raw/main/docs/screenshots/desktop-senderverzeichnis.png" width="800" alt="Senderverzeichnis in der Weboberfläche">
+
+**Update:** `git pull && docker compose up -d --build`, dann in der Weboberfläche unter **Sender** die gewünschten Sender aus dem Verzeichnis übernehmen
+
 ## v0.4.1 – Lizenzhinweise und Dank an MacTV (2026-12-19)
 
 - Neue Datei `THIRD_PARTY_NOTICES.md` mit dem Copyright-Vermerk und dem vollständigen MIT-Lizenztext von [MacTV](https://github.com/noestreich/mactv), wie es dessen Lizenz verlangt

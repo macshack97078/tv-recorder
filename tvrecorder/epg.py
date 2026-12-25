@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import gzip
 import io
+import json
 import logging
 import os
 import sqlite3
@@ -58,8 +59,11 @@ def fetch(url: str = EPG_URL, timeout: float = 120) -> bytes:
     return data
 
 
-def parse(data: bytes, channels: list[Channel]) -> list[Programme]:
-    """Liest alle Sendungen der Sender, die eine ``epg_id`` haben."""
+def parse(data: bytes, channels: list[Channel], seen_ids: list[str] | None = None) -> list[Programme]:
+    """Liest alle Sendungen der Sender, die eine ``epg_id`` haben.
+
+    ``seen_ids`` sammelt auf Wunsch alle Kanal-IDs der Quelle.
+    """
     targets: dict[str, list[str]] = defaultdict(list)
     for ch in channels:
         if ch.epg_id:
@@ -69,6 +73,8 @@ def parse(data: bytes, channels: list[Channel]) -> list[Programme]:
     for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
         if el.tag != "programme":
             if el.tag == "channel":
+                if seen_ids is not None and el.get("id"):
+                    seen_ids.append(el.get("id"))
                 el.clear()
             continue
         ours = targets.get(el.get("channel", ""))
@@ -111,8 +117,11 @@ def store(conn: sqlite3.Connection, programmes: list[Programme]) -> int:
 def update(conn: sqlite3.Connection, url: str = EPG_URL, channels: list[Channel] | None = None) -> int:
     channels = channels if channels is not None else load_channels()
     log.info("Lade EPG von %s", url)
-    count = store(conn, parse(fetch(url), channels))
+    ids: list[str] = []
+    count = store(conn, parse(fetch(url), channels, ids))
     set_meta(conn, "epg_updated", str(int(time.time())))
+    if ids:  # zum Zuordnen von Sendern aus dem Senderverzeichnis
+        set_meta(conn, "epg_channel_ids", json.dumps(ids))
     log.info("EPG aktualisiert: %d Sendungen", count)
     return count
 
