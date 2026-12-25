@@ -72,7 +72,9 @@ def cmd_channels(args: argparse.Namespace) -> int:
             problem = f"Empfänger nicht erreichbar: {exc}"
     for ch in channels:
         extra = ""
-        if ch.resolver == "zdf":
+        if ch.origin:
+            extra = f"  (aus dem Senderverzeichnis: {ch.origin}, ungeprüft)"
+        elif ch.resolver == "zdf":
             extra = "  (URL über ZDF-API)"
         elif ch.resolver == "tuner" and not ch.url:
             if playlist is None:
@@ -81,7 +83,8 @@ def cmd_channels(args: argparse.Namespace) -> int:
                 extra = "  (Empfänger: gefunden)" if match_tuner(ch, playlist) else "  (Empfänger: nicht gefunden)"
         print(f"{ch.id:<20} {ch.name}{extra}")
     if any(ch.resolver == "tuner" and not ch.url for ch in channels) and not tuner_sources():
-        print("\nPrivatsender brauchen einen Empfänger im Heimnetz: TVREC_TUNER_M3U setzen (siehe README).")
+        print("\nPrivatsender brauchen eine Quelle: TVREC_TUNER_M3U für den eigenen Empfänger setzen "
+              "oder Sender mit 'tvrec directory' aus dem Senderverzeichnis übernehmen (siehe README).")
     if problem:
         print("\n" + problem)
     return 0
@@ -259,6 +262,61 @@ def cmd_series_rm(args) -> int:
     return 0 if ok else 1
 
 
+def cmd_directory(args) -> int:
+    from . import directory
+    try:
+        entries = directory.load(refresh=args.refresh)
+    except Exception as exc:
+        raise SystemExit(f"Senderverzeichnis nicht erreichbar: {exc}")
+    shown = directory.filter_entries(entries, args.query or "", german_only=not args.all,
+                                     category=args.category or "")
+    print(directory.NOTICE + "\n")
+    have = {c.url for c in load_channels(args.channels) if c.url}
+    for e in shown:
+        marks = []
+        if e.url in have:
+            marks.append("übernommen")
+        if e.geo_blocked:
+            marks.append("Geo-blockiert")
+        marks += [f for f in e.flags if "geo" not in f.lower()]
+        known = directory.known_channel(e)
+        if known:
+            marks.append(f"→ {known.name}")
+        print(f"[{e.nr:>3}] {e.name}" + (f"  ({', '.join(marks)})" if marks else ""))
+    print(f"\n{len(shown)} von {len(entries)} Sendern. Übernehmen: tvrec directory add NUMMER …")
+    return 0
+
+
+def cmd_directory_add(args) -> int:
+    from . import directory
+    from .channels import save_user_channel
+    try:
+        entries = {e.nr: e for e in directory.load()}
+    except Exception as exc:
+        raise SystemExit(f"Senderverzeichnis nicht erreichbar: {exc}")
+    epg_ids = directory.epg_ids_from_meta(db.get_meta(db.connect(args.db), "epg_channel_ids"))
+    rc = 0
+    for nr in args.nr:
+        e = entries.get(nr)
+        if not e:
+            print(f"Nummer {nr} gibt es im Verzeichnis nicht.")
+            rc = 1
+            continue
+        ch = save_user_channel(directory.to_user_entry(e, epg_ids))
+        print(f"Übernommen: {e.name} als {ch.name} ({ch.id})" + ("" if ch.epg_id else ", ohne Programmdaten"))
+    print("Programmdaten für neue Sender kommen mit der nächsten EPG-Aktualisierung (tvrec epg update).")
+    return rc
+
+
+def cmd_directory_rm(args) -> int:
+    from .channels import remove_user_channel
+    ch = find_channel(args.channel, load_channels(args.channels))
+    ok = remove_user_channel(ch.id)
+    print(f"{ch.name} aus der eigenen Senderliste entfernt." if ok else
+          f"{ch.name} wurde nicht aus dem Senderverzeichnis übernommen.")
+    return 0 if ok else 1
+
+
 def cmd_daemon(args) -> int:
     from . import web
     from .scheduler import from_env
@@ -286,6 +344,21 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("channels", help="Sender auflisten").set_defaults(func=cmd_channels)
+
+    d = sub.add_parser("directory", help="Senderverzeichnis (iptv-org) durchsuchen und Sender übernehmen")
+    dsub = d.add_subparsers(dest="dircmd", required=True)
+    ds = dsub.add_parser("search", help="Verzeichnis anzeigen, optional mit Suchtext")
+    ds.add_argument("query", nargs="?", help="Suchtext im Sendernamen")
+    ds.add_argument("--all", action="store_true", help="auch ausländische Sender und FAST-Kanäle zeigen")
+    ds.add_argument("--category", help="nur diese Kategorie, z. B. News")
+    ds.add_argument("--refresh", action="store_true", help="Verzeichnis neu laden")
+    ds.set_defaults(func=cmd_directory)
+    da = dsub.add_parser("add", help="Sender mit diesen Nummern übernehmen")
+    da.add_argument("nr", type=int, nargs="+")
+    da.set_defaults(func=cmd_directory_add)
+    dr = dsub.add_parser("rm", help="übernommenen Sender wieder entfernen")
+    dr.add_argument("channel")
+    dr.set_defaults(func=cmd_directory_rm)
 
     u = sub.add_parser("url", help="aktuelle Stream-URL eines Senders ausgeben")
     u.add_argument("channel")

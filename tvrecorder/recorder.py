@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .channels import Channel, NoSourceError, stream_url, tuner_sources
+from .channels import Channel, NoSourceError, stream_sources, tuner_sources
 
 log = logging.getLogger(__name__)
 
@@ -100,6 +100,7 @@ class Recording:
 
         (self.output_dir / ".parts").mkdir(parents=True, exist_ok=True)
         parts: list[Path] = []
+        failures = 0  # Versuche ohne Daten, wählt die nächste Adresse
         began = self._now()
 
         while not self.stop_event.is_set():
@@ -108,24 +109,29 @@ class Recording:
                 break
             part = self._part_path(len(parts) + 1)
             try:
-                url = stream_url(self.channel)
+                sources = stream_sources(self.channel)
             except NoSourceError as exc:
-                if self.channel.resolver == "tuner" and not tuner_sources():
-                    log.error("%s", exc)  # ohne Empfänger hilft auch Warten nicht
+                if self.channel.resolver == "tuner" and not self.channel.url and not tuner_sources():
+                    log.error("%s", exc)  # ohne jede Quelle hilft auch Warten nicht
                     return RecordingResult(False, None, 0, 0, str(exc))
                 log.warning("%s", exc)
-                url = None
+                sources = []
             except Exception as exc:  # z. B. Empfänger gerade nicht erreichbar
                 log.warning("Stream-Adresse für %s nicht ermittelt: %s", self.channel.name, exc)
-                url = None
+                sources = []
             rc = None
-            if url:
+            if sources:
+                # Kam beim letzten Versuch nichts an, ist die nächste Adresse dran
+                url = sources[failures % len(sources)]
+                if len(sources) > 1:
+                    log.info("Adresse %d von %d", failures % len(sources) + 1, len(sources))
                 log.info("Aufnahme %s → %s (%.0f s)", self.channel.name, part.name, remaining)
                 rc = self._run_ffmpeg(url, part, remaining)
             if part.exists() and part.stat().st_size > 0:
                 parts.append(part)
-            elif part.exists():
-                part.unlink()
+            else:
+                failures += 1
+                part.unlink(missing_ok=True)
             remaining = (self.record_until - self._now()).total_seconds()
             if remaining >= 2 and not self.stop_event.is_set():
                 log.warning("ffmpeg endete vorzeitig (Code %s), neuer Versuch in %.0f s", rc, self.retry_delay)

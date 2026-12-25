@@ -126,6 +126,17 @@
   .dlg .series-opts label { display: flex; align-items: center; gap: 10px; min-height: var(--tap); }
   video { width: 100%; border-radius: 10px; background: #000; display: block; }
 
+  .badge.foreign { color: #ffe3b0; border-color: #a5762a; background: #33240c; }
+  .badge.none { color: var(--muted); }
+  .dir-notice { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+  .dir-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .dir-tools input[type=search] { flex: 1; min-width: 180px; }
+  .dir-list { max-height: 50vh; overflow: auto; border: 1.5px solid var(--line); border-radius: 12px; }
+  .dir-row { display: flex; gap: 10px; align-items: center; padding: 8px 12px; min-height: var(--tap); border-bottom: 1px solid var(--line); cursor: pointer; }
+  .dir-row:last-child { border-bottom: none; }
+  .dir-row.added { opacity: .55; cursor: default; }
+  .dir-row .nm { flex: 1; min-width: 0; }
+  .dir-row .nm small { display: block; color: var(--muted); }
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); font-weight: 700; padding: 12px 18px; border-radius: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; max-width: 90vw; }
   #toast.show { opacity: 1; } #toast.err { background: var(--rec); color: #fff; }
 
@@ -164,7 +175,18 @@
     .dlg { padding: 20px 16px calc(18px + env(safe-area-inset-bottom)); }
     .dlg .acts > button { flex: 1 1 100%; }
     .dlg .desc { max-height: 36vh; }
-    #toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .badge.foreign { color: #ffe3b0; border-color: #a5762a; background: #33240c; }
+  .badge.none { color: var(--muted); }
+  .dir-notice { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+  .dir-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .dir-tools input[type=search] { flex: 1; min-width: 180px; }
+  .dir-list { max-height: 50vh; overflow: auto; border: 1.5px solid var(--line); border-radius: 12px; }
+  .dir-row { display: flex; gap: 10px; align-items: center; padding: 8px 12px; min-height: var(--tap); border-bottom: 1px solid var(--line); cursor: pointer; }
+  .dir-row:last-child { border-bottom: none; }
+  .dir-row.added { opacity: .55; cursor: default; }
+  .dir-row .nm { flex: 1; min-width: 0; }
+  .dir-row .nm small { display: block; color: var(--muted); }
+  #toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -176,6 +198,7 @@
     <button data-view="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Suche</button>
     <button data-view="timers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Timer</button>
     <button data-view="series"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>Serien</button>
+    <button data-view="channels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4"/></svg>Sender</button>
     <button data-view="recordings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>Aufnahmen</button>
   </nav>
   <div id="status"></div>
@@ -221,6 +244,14 @@
       <button class="primary">Serie anlegen</button>
     </form>
     <div id="serieslist" class="list"></div>
+  </section>
+
+  <section class="view" id="view-channels">
+    <div class="filters" style="align-items:center;gap:12px">
+      <button class="primary" id="dir-open">+ Sender aus Verzeichnis hinzufügen</button>
+      <span class="muted" style="max-width:640px">Privatsender brauchen eine Quelle: den eigenen Empfänger (<code>TVREC_TUNER_M3U</code>) oder einen aus dem Senderverzeichnis übernommenen Stream.</span>
+    </div>
+    <div id="chlist" class="list"></div>
   </section>
 
   <section class="view" id="view-recordings">
@@ -277,7 +308,7 @@ function show(view) {
     b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + view));
   history.replaceState(null, "", "#" + view);
-  ({guide: () => loadGuide(true), timers: loadTimers, series: loadSeries, recordings: loadRecordings, search: () => mobile.matches || $("#q").focus()})[view]?.();
+  ({guide: () => loadGuide(true), channels: loadChannels, timers: loadTimers, series: loadSeries, recordings: loadRecordings, search: () => mobile.matches || $("#q").focus()})[view]?.();
 }
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); b && show(b.dataset.view); });
 const currentView = () => location.hash.slice(1) || "guide";
@@ -408,7 +439,8 @@ function openProgramme(p) {
     <h3>${esc(p.title)}</h3>
     <div class="meta">${esc(chName[p.channel] || p.channel)} · ${when(p.start, p.stop)}${p.subtitle ? "<br>" + esc(p.subtitle) : ""}</div>
     <div class="desc">${esc(p.description || "Keine Beschreibung.")}</div>
-    ${chInfo[p.channel] && chInfo[p.channel].ready === false ? `<div class="desc muted">Für diesen Privatsender ist noch kein Empfänger eingerichtet (TVREC_TUNER_M3U, siehe README). Ohne ihn schlägt die Aufnahme fehl.</div>` : ""}
+    ${chInfo[p.channel] && chInfo[p.channel].ready === false ? `<div class="desc muted">Für diesen Privatsender ist noch keine Quelle eingerichtet: unter „Sender“ einen Stream aus dem Senderverzeichnis übernehmen oder den eigenen Empfänger eintragen (siehe README). Sonst schlägt die Aufnahme fehl.</div>` : ""}
+    ${chInfo[p.channel]?.origin ? `<div class="desc muted">Quelle: ${esc(chInfo[p.channel].origin)}, ungeprüfte Fremdquelle. Der Stream kann jederzeit ausfallen.</div>` : ""}
     <div class="acts">
       ${t ? `<span class="badge ${t.status}">${statusText(t.status)}${t.series ? " · Serie" : ""}</span>
              ${t.status !== "done" ? `<button class="danger" id="d-del">Timer löschen</button>` : ""}`
@@ -522,6 +554,101 @@ $("#seriesform").addEventListener("submit", async e => {
   } catch (err) { toast(err.message, true); }
 });
 
+/* ---------- Sender und Senderverzeichnis ---------- */
+function sourceBadge(c) {
+  if (c.origin) return `<span class="badge foreign" title="ungeprüfte Fremdquelle">${esc(c.origin)} · ungeprüft</span>`;
+  if (c.private) return c.ready ? `<span class="badge done">Empfänger</span>` : `<span class="badge none">keine Quelle</span>`;
+  return `<span class="badge done">Internet-Stream</span>`;
+}
+async function loadChannels() {
+  await refreshChannels();
+  $("#chlist").innerHTML = channels.map(c => `
+    <div class="item simple">
+      <div class="what"><div class="ti">${esc(c.name)}</div>
+        <div class="sub">${c.has_epg ? "mit Programmdaten" : "ohne Programmdaten"}</div></div>
+      ${sourceBadge(c)}
+      <div class="acts">${c.origin ? `<button class="danger" data-rmch="${esc(c.id)}">Entfernen</button>` : ""}</div>
+    </div>`).join("");
+}
+$("#chlist").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-rmch]"); if (!b) return;
+  try { await api(`/api/channels/${b.dataset.rmch}`, {method: "DELETE"}); toast("Sender entfernt"); loadChannels(); }
+  catch (err) { toast(err.message, true); }
+});
+
+const DIR = {all: null, picked: new Set(), q: "", german: true, cat: ""};
+function dirFiltered() {
+  const q = DIR.q.toLowerCase();
+  return DIR.all.filter(e => (!DIR.german || (!e.aggregator && (e.country === "de" || e.country === "")))
+    && (!DIR.cat || e.categories.includes(DIR.cat)) && (!q || e.name.toLowerCase().includes(q)));
+}
+function renderDirectory() {
+  const base = DIR.all.filter(e => !DIR.german || (!e.aggregator && (e.country === "de" || e.country === "")));
+  const cats = [...new Set(base.flatMap(e => e.categories))].sort((a, b) => a.localeCompare(b, "de"));
+  if (DIR.cat && !cats.includes(DIR.cat)) DIR.cat = "";
+  const shown = dirFiltered();
+  $("#dir-count").textContent = DIR.q || DIR.cat ? `${shown.length} von ${base.length}` : `${base.length} Sender`;
+  $("#dir-cat").innerHTML = `<option value="">Alle Kategorien</option>` + cats.map(c => `<option${c === DIR.cat ? " selected" : ""}>${esc(c)}</option>`).join("");
+  $("#dir-list").innerHTML = shown.length ? shown.map(e => `
+    <label class="dir-row${e.added ? " added" : ""}">
+      <input type="checkbox" data-nr="${e.nr}" ${e.added ? "checked disabled" : DIR.picked.has(e.nr) ? "checked" : ""}>
+      <span class="nm">${esc(e.name)}<small>${esc(e.categories.join(", ") || "ohne Kategorie")}${e.known ? " · als " + esc(e.known) + ", mit Programmdaten" : ""}${e.added ? " · schon übernommen" : ""}</small></span>
+      ${e.geo_blocked ? `<span class="badge none">Geo-blockiert</span>` : ""}
+      ${e.flags.filter(f => !/geo/i.test(f)).map(f => `<span class="badge none">${esc(f)}</span>`).join("")}
+    </label>`).join("") : `<div class="empty" style="padding:20px">Kein Sender gefunden.</div>`;
+  $("#dir-add").disabled = !DIR.picked.size;
+  $("#dir-add").textContent = DIR.picked.size ? `${DIR.picked.size} übernehmen` : "Übernehmen";
+}
+async function openDirectory(refresh = false) {
+  DIR.picked.clear();
+  $("#dlg-body").innerHTML = `
+    <h3>Sender aus Verzeichnis hinzufügen</h3>
+    <p class="dir-notice" id="dir-notice">Verzeichnis wird geladen …</p>
+    <div id="dir-main" style="display:none">
+      <div class="dir-tools">
+        <input type="search" id="dir-q" placeholder="Sender suchen" autocomplete="off">
+        <span class="muted" id="dir-count"></span>
+      </div>
+      <div class="dir-tools">
+        <label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dir-de" checked> Nur deutsche TV-Sender</label>
+        <select id="dir-cat" style="margin-left:auto"></select>
+      </div>
+      <div class="dir-list" id="dir-list"></div>
+    </div>
+    <div class="acts">
+      <button class="primary" id="dir-add" disabled>Übernehmen</button>
+      <button id="dir-retry" style="display:none">Erneut versuchen</button>
+      <button id="d-close" style="margin-left:auto">Schließen</button>
+    </div>`;
+  $("#d-close").onclick = () => $("#dlg").close();
+  $("#dlg").showModal();
+  try {
+    const r = await api("/api/directory" + (refresh ? "?refresh=1" : ""));
+    DIR.all = r.channels;
+    $("#dir-notice").textContent = r.notice;
+    $("#dir-main").style.display = "";
+    $("#dir-q").oninput = e => { DIR.q = e.target.value; renderDirectory(); };
+    $("#dir-de").checked = DIR.german;
+    $("#dir-de").onchange = e => { DIR.german = e.target.checked; renderDirectory(); };
+    $("#dir-cat").onchange = e => { DIR.cat = e.target.value; renderDirectory(); };
+    $("#dir-list").onchange = e => {
+      const nr = +e.target.dataset.nr; if (!nr) return;
+      e.target.checked ? DIR.picked.add(nr) : DIR.picked.delete(nr); renderDirectory();
+    };
+    $("#dir-add").onclick = async () => {
+      try {
+        const res = await api("/api/directory/add", {method: "POST", body: {nrs: [...DIR.picked]}});
+        toast(`${res.added.length} Sender übernommen`); $("#dlg").close(); loadChannels();
+      } catch (err) { toast(err.message, true); }
+    };
+    renderDirectory();
+  } catch (err) {
+    $("#dir-notice").innerHTML = `<b>Verzeichnis nicht erreichbar.</b><br>${esc(err.message)}<br>Sender lassen sich weiterhin von Hand in der Senderdatei eintragen (siehe README).`;
+    $("#dir-retry").style.display = ""; $("#dir-retry").onclick = () => openDirectory(true);
+  }
+}
+$("#dir-open").onclick = () => openDirectory();
+
 /* ---------- Aufnahmen ---------- */
 const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB";
 async function loadRecordings() {
@@ -554,13 +681,17 @@ $("#reclist").addEventListener("click", async e => {
 $("#dlg").addEventListener("close", () => { const v = $("#dlg video"); v && v.pause(); });
 
 /* ---------- Start ---------- */
-(async function init() {
+async function refreshChannels() {
   channels = await api("/api/channels").catch(() => []);
   chName = Object.fromEntries(channels.map(c => [c.id, c.name]));
   chInfo = Object.fromEntries(channels.map(c => [c.id, c]));
   const opts = channels.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
   $("#manual").channel.innerHTML = opts;
-  $("#seriesform").channel.innerHTML += opts;
+  $("#seriesform").channel.innerHTML = `<option value="">alle Sender</option>` + opts;
+}
+
+(async function init() {
+  await refreshChannels();
   initManualForm();
   await loadStatus();
   show(currentView());

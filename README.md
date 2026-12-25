@@ -17,7 +17,8 @@ Zeitgesteuerte Aufnahme deutscher TV-Sender (ARD, ZDF, Dritte, Arte, … und mit
 - Robust: reißt der Stream ab, geht die Aufnahme nach einigen Sekunden in einer neuen Teildatei weiter. Am Ende werden alle Teile zu einer Datei zusammengefügt
 - ZDF-Stream-URL wird zur Laufzeit über die ZDF-API ermittelt
 - 26 Sender per Internet-Stream (öffentlich-rechtliche aus der MacTV-Liste, dazu Welt, Deluxe Music und Bibel TV), eigene Sender per JSON-Datei
-- 24 Privatsender in SD (RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, …) über einen TV-Empfänger im Heimnetz, z. B. FRITZ!Box Cable, SAT>IP oder TVHeadend
+- 24 Privatsender (RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, …) mit Programmdaten. Die Quelle ist ein TV-Empfänger im Heimnetz (FRITZ!Box Cable, SAT>IP, TVHeadend) oder ein Stream aus dem Senderverzeichnis
+- Senderverzeichnis wie in MacTV: die offene iptv-org-Liste auf Knopfdruck durchsuchen und einzelne Sender übernehmen
 - Programmdaten (EPG) für ca. 3 Tage aus einer freien XMLTV-Quelle, alle 6 Stunden aktualisiert
 - Timer aus dem EPG oder mit freier Zeit; Timer folgen verschobenen Sendezeiten
 - Serien-Timer: jede Ausstrahlung einer Sendung aufnehmen, auf Wunsch ohne Wiederholungen
@@ -110,6 +111,7 @@ Die JSON-API ist in [`tvrecorder/web.py`](tvrecorder/web.py) beschrieben. Schrei
 | `TVREC_CONTAINER` | `mp4` oder `ts` | `mp4` |
 | `TVREC_CHANNELS` | JSON-Datei mit eigenen Sendern | – |
 | `TVREC_TUNER_M3U` | M3U-Senderliste(n) des eigenen Empfängers für Privatsender, mit Komma getrennt | – |
+| `TVREC_DIRECTORY_URL` | Liste für das Senderverzeichnis; `off` schaltet es ab | iptv-org, Deutschland |
 | `TVREC_DATA` | Ordner für die Datenbank | `~/.local/share/tv-recorder` |
 | `TVREC_EPG_URL` | XMLTV-Quelle (auch `.gz`) | epgshare01 DE1 |
 | `TVREC_EPG_REFRESH_HOURS` | EPG-Aktualisierung | `6` |
@@ -121,7 +123,25 @@ Die JSON-API ist in [`tvrecorder/web.py`](tvrecorder/web.py) beschrieben. Schrei
 
 Die Privatsender bieten keinen frei nutzbaren Internet-Stream an: live gibt es sie nur bei Diensten mit Anmeldung, Kopierschutz und ohne Aufnahmefunktion (Joyn, RTL+, Zattoo, waipu.tv). In **SD-Qualität** sind sie aber unverschlüsselt und kostenlos über **Satellit** (Astra 19,2° Ost) und in vielen **Kabelnetzen** zu empfangen. Die HD-Fassungen sind verschlüsselt (HD+, Kabel-Pakete) und lassen sich nicht aufnehmen.
 
-tv-recorder nimmt die Privatsender deshalb von einem TV-Empfänger im Heimnetz auf, der seine Sender als M3U-Liste anbietet. Die Sender stehen samt Programm schon in der Liste; es fehlt nur die Adresse dieser Liste:
+Für die Privatsender gibt es zwei Quellen. Beide lassen sich kombinieren; der eigene Empfänger hat dann Vorrang.
+
+#### Senderverzeichnis (iptv-org)
+
+Wie in MacTV lässt sich das offene Verzeichnis von [iptv-org](https://github.com/iptv-org/iptv) durchsuchen: in der Weboberfläche unter **Sender → Sender aus Verzeichnis hinzufügen**, oder in der Kommandozeile:
+
+```bash
+tvrec directory search rtl        # Verzeichnis laden und durchsuchen (Nummern in eckigen Klammern)
+tvrec directory add 193 195       # Sender mit diesen Nummern übernehmen
+tvrec directory rm rtl            # übernommenen Sender wieder entfernen
+```
+
+Das Verzeichnis wird nur auf Anforderung geladen, nicht beim Start. „Nur deutsche TV-Sender“ blendet ausländische Sender und FAST-Kanäle (Pluto TV & Co.) aus. Ein übernommener Sender, der schon in der Senderliste steht (etwa „RTL Zwei (576p)“ → RTLZWEI), behält seine Programmdaten; bei neuen Sendern wird die passende EPG-Kennung gesucht. Übernommene Sender stehen in `eigene-sender.json` im Datenordner.
+
+> **Wichtig:** iptv-org ist ein Verzeichnis, das Freiwillige pflegen. Es wird weder von den Sendern noch von tv-recorder gepflegt oder geprüft. Viele Adressen für Privatsender kommen von fremden Servern, ohne erkennbare Erlaubnis der Sender. Ob ihre Nutzung erlaubt ist, muss jeder selbst prüfen. Die Streams fallen außerdem oft aus oder wechseln, für geplante Aufnahmen ist das unzuverlässig. Bricht ein Stream ab, versucht tv-recorder die nächste bekannte Adresse. tv-recorder umgeht keinen Kopierschutz und keine Ländersperren. Mit `TVREC_DIRECTORY_URL=off` ist das Verzeichnis abgeschaltet.
+
+#### Eigener TV-Empfänger
+
+Zuverlässiger ist ein TV-Empfänger im Heimnetz, der seine Sender als M3U-Liste anbietet. Die Sender stehen samt Programm schon in der Liste, es fehlt nur die Adresse dieser Liste:
 
 | Empfänger | `TVREC_TUNER_M3U` |
 |---|---|

@@ -12,6 +12,7 @@ import pytest
 from tvrecorder import channels as chmod
 from tvrecorder.channels import (NoSourceError, PRIVATE_CHANNELS, find_channel, load_channels,
                                  match_tuner, parse_m3u, stream_url)
+from tvrecorder.channels import Channel
 from tvrecorder.recorder import Recording
 
 TZ = ZoneInfo("Europe/Berlin")
@@ -65,9 +66,9 @@ def test_private_channels_listed_with_epg():
 
 def test_parse_m3u():
     entries = parse_m3u(FRITZ_M3U)
-    assert entries[0] == ("RTL Television", entries[0][1])
-    assert entries[0][1].startswith("rtsp://") and "network-caching" not in entries[0][1]
-    assert ("kabel eins", "http://tvheadend:9981/stream/channelid/123") in entries
+    assert entries[0].name == "RTL Television"
+    assert entries[0].url.startswith("rtsp://") and "network-caching" not in entries[0].url
+    assert ("kabel eins", "http://tvheadend:9981/stream/channelid/123") in [(e.name, e.url) for e in entries]
 
 
 def test_match_prefers_sd_and_exact_names():
@@ -87,13 +88,13 @@ def test_stream_url_from_tuner(fritz_tuner):
 
 
 def test_without_tuner_clear_error(no_tuner, tmp_path):
-    with pytest.raises(NoSourceError, match="TVREC_TUNER_M3U"):
+    with pytest.raises(NoSourceError, match="Senderverzeichnis"):
         stream_url(find_channel("rtl"))
     now = datetime.now(TZ)
     rec = Recording(channel=find_channel("rtl"), start=now, end=now + timedelta(minutes=5),
                     pre_padding=timedelta(0), post_padding=timedelta(0), output_dir=tmp_path)
     result = rec.run()  # bricht sofort ab statt bis zum Ende zu warten
-    assert not result.ok and "TVREC_TUNER_M3U" in result.message
+    assert not result.ok and "TVREC_TUNER_M3U" in result.message and result.seconds == 0
 
 
 def test_own_url_keeps_epg(tmp_path, no_tuner):
@@ -117,3 +118,17 @@ def test_records_private_channel_via_tuner(live_hls, tmp_path, monkeypatch):
     result = rec.run()
     assert result.ok, result.message
     assert result.output.name.endswith("RTL - Test.mp4")
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg fehlt")
+def test_switches_to_next_address_when_first_is_dead(live_hls, tmp_path, monkeypatch):
+    url, _ = live_hls
+    dead = url.replace("live.m3u8", "gibtsnicht.m3u8")
+    ch = Channel("Zwei Adressen", dead)
+    from tvrecorder import recorder as recmod
+    monkeypatch.setattr(recmod, "stream_sources", lambda c: [dead, url])
+    now = datetime.now(TZ)
+    rec = Recording(channel=ch, start=now, end=now + timedelta(seconds=8), pre_padding=timedelta(0),
+                    post_padding=timedelta(0), output_dir=tmp_path / "out", retry_delay=0.5)
+    result = rec.run()
+    assert result.ok, result.message

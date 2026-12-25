@@ -5,7 +5,7 @@ tv-recorder enthält Teile aus dem folgenden Projekt. Dessen Lizenz verlangt, da
 ## MacTV
 
 - Projekt: [MacTV](https://github.com/noestreich/mactv) von Nicolas Oestreich
-- Übernommen: die Liste der Sender mit ihren Stream-Adressen (`tvrecorder/channels.py`, `DEFAULT_CHANNELS`) und das Verfahren, mit dem die aktuelle ZDF-Stream-Adresse über die ZDF-API ermittelt wird (`tvrecorder/channels.py`, `resolve_zdf`). Der Code wurde dafür von Swift nach Python übertragen.
+- Übernommen: die Liste der Sender mit ihren Stream-Adressen (`tvrecorder/channels.py`, `DEFAULT_CHANNELS`, ohne Bibel TV), das Verfahren, mit dem die aktuelle ZDF-Stream-Adresse über die ZDF-API ermittelt wird (`tvrecorder/channels.py`, `resolve_zdf`), und das Senderverzeichnis mit iptv-org-Liste, M3U-Parser, Filtern und Hinweistext (`tvrecorder/directory.py`, Seite „Sender“ der Weboberfläche). Der Code wurde dafür von Swift nach Python und JavaScript übertragen.
 - Lizenz: MIT
 
 ```
